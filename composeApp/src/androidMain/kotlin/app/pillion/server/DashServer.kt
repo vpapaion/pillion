@@ -155,7 +155,7 @@ object DashServer {
     fun main(args: Array<String>) {
         if (Looper.myLooper() == null) Looper.prepareMainLooper()
         authToken = System.getenv(TOKEN_ENV)?.takeIf { it.isNotEmpty() }
-        if (authToken == null) Log.w(TAG, "no $TOKEN_ENV set: accepting unauthenticated clients")
+        if (authToken == null) return
 
         virtualWidth = args.getOrNull(0)?.toIntOrNull() ?: 480
         virtualHeight = args.getOrNull(1)?.toIntOrNull() ?: 240
@@ -304,14 +304,9 @@ object DashServer {
         client.soTimeout = AUTH_TIMEOUT_MS
         val input = client.getInputStream().bufferedReader()
         val line = input.readLine()?.trim() ?: return null
-        val expected = authToken
-        if (expected != null) {
-            val given = if (line.startsWith("AUTH ")) line.removePrefix("AUTH ").trim() else ""
-            if (!MessageDigest.isEqual(given.toByteArray(), expected.toByteArray())) {
-                Log.w(TAG, "rejected client without a valid token")
-                return null
-            }
-        }
+        val expected = authToken ?: return null
+        val given = if (line.startsWith("AUTH ")) line.removePrefix("AUTH ").trim() else ""
+        if (!MessageDigest.isEqual(given.toByteArray(), expected.toByteArray())) return null
         client.soTimeout = 0
         client.getOutputStream().apply { write("OK\n".toByteArray()); flush() }
         return input

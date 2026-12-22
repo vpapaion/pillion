@@ -31,6 +31,7 @@ interface DashSetup {
 
     /** Start pairing service discovery and show the notification used to enter the pairing code. */
     fun startPairingAssistant()
+    fun finishSetup() {}
 
     /** Open Android's Developer options screen so the user can enable Wireless debugging. */
     fun openWirelessDebuggingSettings()

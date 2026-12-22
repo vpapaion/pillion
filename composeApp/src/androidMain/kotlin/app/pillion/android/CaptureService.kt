@@ -54,7 +54,6 @@ class CaptureService : Service() {
     private var sessionFocus = MirrorFocus.fromName(null)
     private var sessionLocationType = 0
     private var screenOffSource: ScreenOffGoogleMapsScreenSource? = null
-    private var dashSource: DashStreamScreenSource? = null
     private var dashModeSource: DashModeScreenSource? = null
     private var screenReceiver: BroadcastReceiver? = null
     @Volatile private var dashPromotedAtMs = 0L
@@ -173,18 +172,17 @@ class CaptureService : Service() {
     }
 
     private fun startDashSession(quality: Int, fps: Int, resolution: DashResolution, component: String?, dpi: Int, margins: DashMargins, marginColor: DashMarginColor) {
-        if (component.isNullOrBlank()) {
-            fail("Install Google Maps or disable Dedicated dash display")
-            return
-        }
         try {
             startForegroundTyped(ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } catch (t: Throwable) {
             fail("VD foreground service unavailable")
             return
         }
+        if (component.isNullOrBlank()) {
+            fail("Install Google Maps or disable Dedicated dash display")
+            return
+        }
         val source = DashStreamScreenSource(this, dpi, margins, marginColor)
-        dashSource = source
         val modeSource = DashModeScreenSource(source)
         dashModeSource = modeSource
         dashTarget = component

@@ -68,8 +68,9 @@ internal class TracerScreenSource(
             if (banner != null) {
                 val label = TextUtils.ellipsize(banner, text, w * 0.53f, TextUtils.TruncateAt.END).toString()
                 val left = w - text.measureText(label) - 30f
-                canvas.drawRoundRect(left, 6f, w - 6f, 39f, 12f, 12f, fill)
-                canvas.drawText(label, left + 12f, 29f, text)
+                val top = if (source is ScreenOffGoogleMapsScreenSource) 32f else 6f
+                canvas.drawRoundRect(left, top, w - 6f, top + 33f, 12f, 12f, fill)
+                canvas.drawText(label, left + 12f, top + 23f, text)
             }
             return ByteArrayOutputStream().use { out ->
                 if (bmp.compress(Bitmap.CompressFormat.JPEG, 78, out)) out.toByteArray() else null

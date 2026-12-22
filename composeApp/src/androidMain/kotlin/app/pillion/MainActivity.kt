@@ -81,6 +81,13 @@ class MainActivity : ComponentActivity() {
             }.values.all { it }) launchSession()
     }
 
+    private var dashSetup: app.pillion.android.AndroidDashSetup? = null
+
+    override fun onDestroy() {
+        dashSetup?.close()
+        super.onDestroy()
+    }
+
     private val setupPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted -> if (granted) app.pillion.android.AdbPairingCoordinator.start(applicationContext) }
@@ -94,6 +101,7 @@ class MainActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) setupPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else null
+        dashSetup = dash
         setContent {
             App(
                 controllerFor = ::controllerFor,
