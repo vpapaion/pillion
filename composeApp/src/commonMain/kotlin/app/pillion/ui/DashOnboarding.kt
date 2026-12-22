@@ -72,6 +72,7 @@ internal fun DashOnboarding(
     onClose: () -> Unit,
 ) {
     val state by dash.state.collectAsState()
+    androidx.compose.runtime.DisposableEffect(dash) { onDispose { dash.finishSetup() } }
     var step by remember { mutableStateOf(0) }
     var code by remember { mutableStateOf("") }
 
@@ -124,6 +125,9 @@ internal fun DashOnboarding(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 PairProgress(state.stage, state.message)
+                if (state.stage == DashStage.Idle || state.stage == DashStage.Error) {
+                    TextButton(onClick = { dash.connect() }) { Text("Already paired? Reconnect") }
+                }
             }
             else -> Page(
                 hero = { IconHero(Icons.Filled.CheckCircle) },

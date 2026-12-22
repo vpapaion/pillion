@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
 
 /**
  * Android [DashSetup]: the one-time pair/connect via the in-app ADB bootstrap ([PillionAdb]). Casting
@@ -29,10 +30,12 @@ class AndroidDashSetup(
     private val _state = MutableStateFlow(DashState())
     override val state: StateFlow<DashState> = _state.asStateFlow()
     @Volatile private var helperPrepared = false
+    @Volatile private var settingUp = false
 
     init {
         scope.launch {
             AdbPairingCoordinator.state.collect { state ->
+                if (!settingUp) return@collect
                 if (state.stage != DashStage.Connected) _state.value = DashState(state.stage, state.message)
                 if (state.stage == DashStage.Connected && !helperPrepared) {
                     helperPrepared = true
@@ -42,7 +45,18 @@ class AndroidDashSetup(
         }
     }
 
+    override fun finishSetup() {
+        settingUp = false
+        AdbPairingCoordinator.stop(context)
+    }
+
+    fun close() {
+        if (settingUp) finishSetup()
+        scope.cancel()
+    }
+
     override fun startPairingAssistant() {
+        settingUp = true
         helperPrepared = false
         requestNotificationPermission()
         AdbPairingCoordinator.start(context)
@@ -64,6 +78,7 @@ class AndroidDashSetup(
     }
 
     override fun connect() {
+        settingUp = true
         helperPrepared = false
         AdbPairingCoordinator.connect(context)
     }
@@ -71,7 +86,7 @@ class AndroidDashSetup(
     private fun prepareHelper() {
         _state.value = DashState(DashStage.Connecting, "Preparing dash display for offline rides...")
         runCatching {
-            DashHelper.ensureRunning(context, DashHelper.DEFAULT_QUALITY, settings.dashResolution())
+            DashHelper.ensureRunning(context, 65, settings.dashResolution())
         }.onSuccess {
             _state.value = DashState(
                 DashStage.Connected,

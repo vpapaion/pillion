@@ -105,6 +105,12 @@ internal class ScreenOffLiveMap(context: Context) {
      * leave the map blank while moving — it only filled in once the bike stopped.
      */
     private var currentZoom = 15
+    @Volatile private var zoomOffset = 0
+
+    fun adjustMapZoom(delta: Int) {
+        zoomOffset = (zoomOffset + delta).coerceIn(-2, 2)
+        revision.incrementAndGet()
+    }
     private var zoomChangedAt = 0L
 
     private val listener = object : LocationListener {
@@ -119,7 +125,12 @@ internal class ScreenOffLiveMap(context: Context) {
         }
     }
 
-    fun revision(): Long = revision.get()
+    // A cached frame must expire if GPS stops, even without any new tile or callback.
+    fun revision(): Long {
+        val fix = latestLocation.get()
+        val expired = fix != null && System.currentTimeMillis() - fix.time !in 0L..180_000L
+        return revision.get() * 2 + if (expired) 1L else 0L
+    }
 
     fun hasPermission(): Boolean =
         appContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
@@ -274,7 +285,7 @@ internal class ScreenOffLiveMap(context: Context) {
         } else if (zoomChangedAt == 0L) {
             zoomChangedAt = now
         }
-        return currentZoom
+        return (currentZoom + zoomOffset).coerceIn(12, 18)
     }
 
     private fun drawParentFallback(canvas: Canvas, zoom: Int, x: Int, y: Int, dest: RectF) {

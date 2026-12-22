@@ -67,6 +67,7 @@ object AdbPairingCoordinator {
 
     fun start(context: Context) {
         val appContext = context.applicationContext
+        if (discoveryListener == null) _state.value = AdbPairingState()
         ensureChannel(appContext)
         postPairingNotification(appContext, "Open the pairing-code dialog, then enter its code here.")
         startDiscovery(appContext)
@@ -90,7 +91,10 @@ object AdbPairingCoordinator {
         val appContext = context.applicationContext
         _state.value = _state.value.copy(stage = DashStage.Connecting, message = "Connecting to Wireless debugging...")
         scope.launch {
-            runCatching { PillionAdb.getInstance(appContext).autoConnectDevice(appContext, timeoutMs = 15_000) }
+            runCatching {
+                val adb = PillionAdb.getInstance(appContext)
+                adb.isConnected() || adb.autoConnectDevice(appContext, timeoutMs = 15_000)
+            }
                 .onSuccess { connected ->
                     _state.value = _state.value.copy(
                         stage = if (connected) DashStage.Connected else DashStage.Error,
@@ -146,7 +150,8 @@ object AdbPairingCoordinator {
     }
 
     private fun pair(context: Context, endpoint: AdbPairingEndpoint, code: String) {
-        val hosts = listOf(LOCALHOST, endpoint.host).distinct()
+        // Pair only to this handset, even on a network with multiple debugging endpoints.
+        val hosts = listOf(LOCALHOST)
         _state.value = _state.value.copy(
             stage = DashStage.Pairing,
             message = "Pairing on port ${endpoint.port}...",
@@ -160,6 +165,7 @@ object AdbPairingCoordinator {
                 PillionAdb.getInstance(context).pairDevice(host, endpoint.port, code)
             }.onSuccess {
                 _state.value = _state.value.copy(stage = DashStage.Connecting, message = "Paired. Connecting...")
+                stopDiscovery(context)
                 val connected = runCatching { PillionAdb.getInstance(context).autoConnectDevice(context, timeoutMs = 15_000) }.getOrDefault(false)
                 _state.value = _state.value.copy(
                     stage = if (connected) DashStage.Connected else DashStage.Error,
@@ -202,7 +208,7 @@ object AdbPairingCoordinator {
     private fun startDiscovery(context: Context) {
         if (discoveryListener != null) return
 
-        multicastLock = runCatching {
+        if (multicastLock == null) multicastLock = runCatching {
             context.getSystemService(WifiManager::class.java)
                 .createMulticastLock("pillion-adb-pairing")
                 .apply {

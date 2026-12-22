@@ -398,7 +398,11 @@ class ScreenOffGoogleMapsScreenSource(
     }
 
     override fun cycleCropPreset(delta: Int) {
-        (mirror as? DashboardCropControl)?.cycleCropPreset(delta)
+        if (RouteNavigationState.hasDestination() || !wasInteractive || verifyingResume) {
+            liveMap.adjustMapZoom(delta)
+        } else {
+            (mirror as? DashboardCropControl)?.cycleCropPreset(delta)
+        }
     }
 
     override fun stop() {
