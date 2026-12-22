@@ -17,11 +17,13 @@ class GoogleMapsNavigationListenerService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        PhoneCenter.attach(this)
         refreshFromActiveNotifications()
         Log.d(TAG, "Google Maps notification listener connected")
     }
 
     override fun onListenerDisconnected() {
+        PhoneCenter.detach(this)
         GoogleMapsNavigationState.clear()
         GoogleMapsNavigationState.updateDebug(
             GoogleMapsNotificationDebug(note = "Notification listener disconnected"),
@@ -30,12 +32,19 @@ class GoogleMapsNavigationListenerService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        if (sbn != null) PhoneCenter.posted(this, sbn)
         if (sbn?.packageName != GOOGLE_MAPS_PACKAGE) return
         inspectNotification(sbn, updateDirection = true)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        if (sbn != null) PhoneCenter.removed(sbn.key)
         if (sbn?.packageName == GOOGLE_MAPS_PACKAGE) refreshFromActiveNotifications()
+    }
+
+    override fun onDestroy() {
+        PhoneCenter.detach(this)
+        super.onDestroy()
     }
 
     private fun refreshFromActiveNotifications() {

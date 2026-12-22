@@ -33,7 +33,7 @@ class AndroidDashSetup(
     init {
         scope.launch {
             AdbPairingCoordinator.state.collect { state ->
-                _state.value = DashState(state.stage, state.message)
+                if (state.stage != DashStage.Connected) _state.value = DashState(state.stage, state.message)
                 if (state.stage == DashStage.Connected && !helperPrepared) {
                     helperPrepared = true
                     prepareHelper()
@@ -43,6 +43,7 @@ class AndroidDashSetup(
     }
 
     override fun startPairingAssistant() {
+        helperPrepared = false
         requestNotificationPermission()
         AdbPairingCoordinator.start(context)
     }
@@ -70,17 +71,11 @@ class AndroidDashSetup(
     private fun prepareHelper() {
         _state.value = DashState(DashStage.Connecting, "Preparing dash display for offline rides...")
         runCatching {
-            DashHelper.ensureRunning(
-                context,
-                DashHelper.DEFAULT_QUALITY,
-                settings.dashResolution(),
-                settings.mirrorZoomPercent(),
-                settings.mirrorFocus(),
-            )
+            DashHelper.ensureRunning(context, DashHelper.DEFAULT_QUALITY, settings.dashResolution())
         }.onSuccess {
             _state.value = DashState(
                 DashStage.Connected,
-                "Ready. You can start without Wi-Fi until the phone restarts.",
+                "Ready. If the helper stops, reconnect on Wi-Fi.",
             )
         }.onFailure { t ->
             helperPrepared = false

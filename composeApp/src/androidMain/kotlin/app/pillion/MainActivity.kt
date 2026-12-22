@@ -78,20 +78,28 @@ class MainActivity : ComponentActivity() {
         if (granted.filterKeys {
                 it != Manifest.permission.ACCESS_FINE_LOCATION &&
                     it != Manifest.permission.ACCESS_COARSE_LOCATION
-            }.values.all { it }) requestProjection()
+            }.values.all { it }) launchSession()
     }
+
+    private val setupPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (granted) app.pillion.android.AdbPairingCoordinator.start(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DiagnosticLog.attach(applicationContext)
         registerBuiltInHeadUnits()
         val updateChecker = GitHubUpdateChecker(AppInfo.REPO)
+        val dash = if (Build.VERSION.SDK_INT >= 30) app.pillion.android.AndroidDashSetup(this) {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) setupPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else null
         setContent {
             App(
                 controllerFor = ::controllerFor,
                 updateChecker = updateChecker,
                 settingsStore = settingsStore,
-                dashSetup = null,
+                dashSetup = dash,
                 googleMapsOverlaySupported = true,
                 onOpenNotificationAccess = ::openNotificationAccessSettings,
                 onExportDiagnosticLog = ::exportDiagnosticLog,
@@ -121,10 +129,23 @@ class MainActivity : ComponentActivity() {
         val missing = requiredPermissions().filter {
             checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
         }
-        if (missing.isEmpty()) requestProjection() else permissionLauncher.launch(missing.toTypedArray())
+        if (missing.isEmpty()) launchSession() else permissionLauncher.launch(missing.toTypedArray())
     }
 
-    private fun requestProjection() {
+    private fun launchSession() {
+        if (!pendingSdl && settingsStore.dashEnabled()) {
+            val service = Intent(this, CaptureService::class.java)
+                .putExtra(CaptureService.EXTRA_DASH_ENABLED, true)
+                .putExtra(CaptureService.EXTRA_DASH_WIDTH, pendingSettings.dashResolution.width)
+                .putExtra(CaptureService.EXTRA_DASH_HEIGHT, pendingSettings.dashResolution.height)
+                .putExtra(CaptureService.EXTRA_QUALITY, pendingSettings.quality)
+                .putExtra(CaptureService.EXTRA_MAX_FPS, pendingSettings.maxFps)
+                .putExtra(CaptureService.EXTRA_MIRROR_ZOOM, pendingSettings.zoomPercent)
+                .putExtra(CaptureService.EXTRA_MIRROR_FOCUS, pendingSettings.focus.name)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service)
+            else startService(service)
+            return
+        }
         val mpm = getSystemService(MediaProjectionManager::class.java)
         projectionLauncher.launch(mpm.createScreenCaptureIntent())
     }
@@ -150,7 +171,7 @@ class MainActivity : ComponentActivity() {
     private fun requiredPermissions(): List<String> = buildList {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(Manifest.permission.BLUETOOTH_CONNECT)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-        if (!pendingSdl && settingsStore.screenOffDirectionsEnabled()) {
+        if (!pendingSdl && !settingsStore.dashEnabled() && settingsStore.screenOffDirectionsEnabled()) {
             add(Manifest.permission.ACCESS_COARSE_LOCATION)
             add(Manifest.permission.ACCESS_FINE_LOCATION)
         }
