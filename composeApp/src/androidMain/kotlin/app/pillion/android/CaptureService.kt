@@ -149,7 +149,7 @@ class CaptureService : Service() {
             fail("Screen capture expired — tap Start again"); return
         }
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        val projection = mpm.getMediaProjection(resultCode, data) ?: run {
+        val projection = runCatching { mpm.getMediaProjection(resultCode, data) }.getOrNull() ?: run {
             fail("screen capture denied"); return
         }
         // The grant is single-use; clear it so a later restart can't reuse a dead token (→ crash).
@@ -342,7 +342,7 @@ class CaptureService : Service() {
         engine?.stop()
         scope.cancel()
         releaseWakeLock()
-        _state.value = MirrorState.Idle
+        if (_state.value !is MirrorState.Error) _state.value = MirrorState.Idle
         super.onDestroy()
     }
 

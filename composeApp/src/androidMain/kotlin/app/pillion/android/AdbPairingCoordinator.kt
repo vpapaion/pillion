@@ -160,7 +160,7 @@ object AdbPairingCoordinator {
                 PillionAdb.getInstance(context).pairDevice(host, endpoint.port, code)
             }.onSuccess {
                 _state.value = _state.value.copy(stage = DashStage.Connecting, message = "Paired. Connecting...")
-                val connected = PillionAdb.getInstance(context).autoConnectDevice(context, timeoutMs = 15_000)
+                val connected = runCatching { PillionAdb.getInstance(context).autoConnectDevice(context, timeoutMs = 15_000) }.getOrDefault(false)
                 _state.value = _state.value.copy(
                     stage = if (connected) DashStage.Connected else DashStage.Error,
                     message = if (connected) "Connected as shell." else "Paired, but could not connect.",

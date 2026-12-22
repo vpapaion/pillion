@@ -41,6 +41,7 @@ fun App(
     onOpenNotificationAccess: () -> Unit = {},
     onExportDiagnosticLog: () -> Unit = {},
     onOpenRoutePlanner: (() -> Unit)? = null,
+    onOpenPhone: (() -> Unit)? = null,
 ) {
     var themeMode by remember { mutableStateOf(settingsStore?.themeMode() ?: ThemeMode.SYSTEM) }
     PillionTheme(themeMode) {
@@ -107,7 +108,7 @@ fun App(
                 onMaxFps = { maxFps = it },
                 themeMode = themeMode,
                 onThemeMode = { themeMode = it; settingsStore?.setThemeMode(it) },
-                dashSupported = dashSetup != null,
+                dashSupported = dashSetup != null && !profile.requiresUsb,
                 dashEnabled = dashEnabled,
                 dashResolution = dashResolution,
                 onDashResolution = {
@@ -171,7 +172,9 @@ fun App(
                     )
                 },
                 onStop = controller::stop,
-                onOpenRoutePlanner = onOpenRoutePlanner,
+                onOpenRoutePlanner = if (dashEnabled && !profile.requiresUsb) null else onOpenRoutePlanner,
+                onOpenPhone = onOpenPhone,
+                dedicated = dashEnabled && !profile.requiresUsb,
             )
         }
 

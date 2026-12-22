@@ -49,6 +49,8 @@ internal fun HomeScreen(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onOpenRoutePlanner: (() -> Unit)? = null,
+    onOpenPhone: (() -> Unit)? = null,
+    dedicated: Boolean = false,
 ) {
     Column(
         modifier = Modifier.fillMaxSize()
@@ -83,6 +85,16 @@ internal fun HomeScreen(
                     StatusDisplay(state)
                 }
             }
+        }
+        if (dedicated) {
+            Text("Dedicated display  ·  Start, open Google Maps, then lock the phone.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        }
+        if (onOpenPhone != null) {
+            androidx.compose.material3.OutlinedButton(onClick = onOpenPhone, modifier = Modifier.fillMaxWidth()) {
+                Text("Calls & messages")
+            }
+            Spacer(Modifier.height(6.dp))
         }
         if (onOpenRoutePlanner != null) {
             androidx.compose.material3.OutlinedButton(
