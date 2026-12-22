@@ -70,7 +70,7 @@ internal class GoogleMapsOverlayRenderer(private val context: Context) {
 
         distancePaint.textAlign = Paint.Align.CENTER
         distancePaint.textSize = 22f * scale
-        val distance = direction.distance ?: tr("NEXT", "ΜΕΤΑ")
+        val distance = direction.distance ?: tr("NEXT", "ΕΠΟΜ.")
         canvas.drawText(distance, panelWidth / 2f, 142f * scale, distancePaint)
 
         instructionPaint.textSize = 12f * scale

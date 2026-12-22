@@ -17,7 +17,7 @@ class FrameReader(private val channel: ByteChannel) {
         fill(NaviLiteCodec.HEADER_SIZE + NaviLiteCodec.CRC_SIZE)
         while (!NaviLiteCodec.hasMagicAt(buf, 0)) dropOne()
         val len = NaviLiteCodec.frameLengthAt(buf, 0)
-        check(len >= NaviLiteCodec.HEADER_SIZE + NaviLiteCodec.CRC_SIZE) { "bad frame length $len" }
+        check(len >= NaviLiteCodec.HEADER_SIZE + NaviLiteCodec.CRC_SIZE) { tr("bad frame length $len", "Μη έγκυρο μήκος πλαισίου $len") }
         fill(len)
         val view = NaviFrameView(NaviLiteCodec.serviceTypeAt(buf, 0), NaviLiteCodec.payloadAt(buf, 0))
         buf = buf.copyOfRange(len, buf.size)
@@ -27,7 +27,7 @@ class FrameReader(private val channel: ByteChannel) {
     private fun fill(n: Int) {
         while (buf.size < n) {
             val r = channel.read(tmp)
-            if (r < 0) error("channel closed")
+            if (r < 0) error(tr("channel closed", "Το κανάλι έκλεισε"))
             if (r > 0) buf += tmp.copyOf(r)
         }
     }

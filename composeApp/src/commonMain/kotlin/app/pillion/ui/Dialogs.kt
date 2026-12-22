@@ -1,6 +1,8 @@
 package app.pillion.ui
 
 import app.pillion.core.tr
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -25,9 +27,12 @@ internal fun ExperimentalDialog(onDismiss: () -> Unit) {
         icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
         title = { Text(tr("Experimental software", "Πειραματική εφαρμογή")) },
         text = {
-            Text(
-                tr("Pillion is experimental and provided as-is — use it entirely at your own risk. Set your route before you ride and keep your eyes on the road; never interact with your phone while moving. Not affiliated with, or endorsed by, Yamaha or Garmin.", "Το Pillion είναι πειραματικό και παρέχεται ως έχει. Το χρησιμοποιείς με δική σου ευθύνη. Ρύθμισε τη διαδρομή πριν ξεκινήσεις. Κράτα την προσοχή σου στον δρόμο και μη χειρίζεσαι το κινητό εν κινήσει. Η εφαρμογή δεν συνδέεται με τη Yamaha ή την Garmin και δεν έχει την έγκρισή τους."),
-            )
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                LanguagePicker()
+                Text(
+                    tr("Pillion is experimental and provided as-is — use it entirely at your own risk. Set your route before you ride and keep your eyes on the road; never interact with your phone while moving. Not affiliated with, or endorsed by, Yamaha or Garmin.", "Το Pillion είναι πειραματικό και παρέχεται ως έχει. Το χρησιμοποιείς με δική σου ευθύνη. Ρύθμισε τη διαδρομή πριν ξεκινήσεις. Κράτα την προσοχή σου στον δρόμο και μη χειρίζεσαι το κινητό εν κινήσει. Η εφαρμογή δεν συνδέεται με τη Yamaha ή την Garmin και δεν έχει την έγκρισή τους."),
+                )
+            }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(tr("I understand", "Κατάλαβα")) }

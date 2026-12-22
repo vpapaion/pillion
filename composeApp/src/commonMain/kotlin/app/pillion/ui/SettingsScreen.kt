@@ -437,12 +437,12 @@ private fun MirrorFocusButton(
         MirrorFocus.BOTTOM_RIGHT -> tr("Bottom right ↘", "Κάτω δεξιά ↘")
     }
     if (option == selected) {
-        Button(onClick = { onSelect(option) }, modifier = modifier, shape = RoundedCornerShape(12.dp)) {
-            Text(label, maxLines = 1)
+        Button(onClick = { onSelect(option) }, modifier = modifier, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp), shape = RoundedCornerShape(12.dp)) {
+            Text(label, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     } else {
-        OutlinedButton(onClick = { onSelect(option) }, modifier = modifier, shape = RoundedCornerShape(12.dp)) {
-            Text(label, maxLines = 1)
+        OutlinedButton(onClick = { onSelect(option) }, modifier = modifier, contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp), shape = RoundedCornerShape(12.dp)) {
+            Text(label, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
