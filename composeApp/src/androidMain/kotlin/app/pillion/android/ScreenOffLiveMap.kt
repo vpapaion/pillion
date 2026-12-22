@@ -1,6 +1,7 @@
 package app.pillion.android
 
 import app.pillion.core.tr
+import app.pillion.core.FixPolicy
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -114,11 +115,19 @@ internal class ScreenOffLiveMap(context: Context) {
     }
     private var zoomChangedAt = 0L
 
+    @Synchronized private fun accept(location: Location): Boolean {
+        if (location.latitude !in -85.0511..85.0511 || location.longitude !in -180.0..180.0) return false
+        val old = latestLocation.get()
+        if (!FixPolicy.accept(SystemClock.elapsedRealtime(), location.elapsedRealtimeNanos / 1_000_000L,
+                if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE,
+                old?.elapsedRealtimeNanos?.div(1_000_000L), old?.takeIf { it.hasAccuracy() }?.accuracy)) return false
+        latestLocation.set(Location(location))
+        return true
+    }
+
     private val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
-            if (location.latitude !in -85.0511..85.0511) return
-            if (location.time <= 0L) return
-            latestLocation.set(Location(location))
+            if (!accept(location)) return
             if (location.hasBearing() && location.hasSpeed() && location.speed > 2.5f) heldBearing = location.bearing
             runCatching { RouteNavigationState.onLocation(Location(location)) }
                 .onFailure { DiagnosticLog.w(TAG, "route guidance update failed", it) }
@@ -129,7 +138,7 @@ internal class ScreenOffLiveMap(context: Context) {
     // A cached frame must expire if GPS stops, even without any new tile or callback.
     fun revision(): Long {
         val fix = latestLocation.get()
-        val expired = fix != null && System.currentTimeMillis() - fix.time !in 0L..180_000L
+        val expired = fix != null && !FixPolicy.fresh(SystemClock.elapsedRealtime(), fix.elapsedRealtimeNanos / 1_000_000L)
         return revision.get() * 2 + if (expired) 1L else 0L
     }
 
@@ -156,13 +165,7 @@ internal class ScreenOffLiveMap(context: Context) {
                 runCatching {
                     manager.getLastKnownLocation(provider)
                 }.getOrNull()?.let { location ->
-                    if (System.currentTimeMillis() - location.time in 0L..120_000L) {
-                        val old = latestLocation.get()
-                        if (old == null || location.time > old.time) {
-                            latestLocation.set(Location(location))
-                            revision.incrementAndGet()
-                        }
-                    }
+                    if (accept(location)) revision.incrementAndGet()
                 }
                 runCatching {
                     manager.requestLocationUpdates(provider, 1_000L, 2f, listener, Looper.getMainLooper())
@@ -177,10 +180,10 @@ internal class ScreenOffLiveMap(context: Context) {
      * Draws the map and the centered current-position marker. Returns false until a fresh GPS
      * fix is available. Calling this repeatedly never performs network I/O on the stream thread.
      */
-    fun draw(canvas: Canvas, width: Int, height: Int): Boolean {
+    fun draw(canvas: Canvas, width: Int, height: Int, centered: Boolean = false): Boolean {
         canvas.drawColor(Color.rgb(23, 34, 44))
         val fix = latestLocation.get()
-        if (fix == null || System.currentTimeMillis() - fix.time !in 0L..180_000L) {
+        if (fix == null || !FixPolicy.fresh(SystemClock.elapsedRealtime(), fix.elapsedRealtimeNanos / 1_000_000L)) {
             canvas.drawText(
                 if (hasPermission()) tr("Waiting for GPS fix", "Αναμονή σήματος GPS") else tr("Allow location for live map", "Επίτρεψε την τοποθεσία"),
                 166f, 117f, statusPaint,
@@ -200,7 +203,7 @@ internal class ScreenOffLiveMap(context: Context) {
         // Heading-up only with a Pillion route (StreetCross layout); the marker then sits low so
         // more of the road ahead is visible. Otherwise keep the familiar north-up map.
         val bearing = if (nav != null) heldBearing else null
-        val centerX = width * 0.67f
+        val centerX = width * (if (centered) 0.5f else 0.67f)
         val centerY = if (bearing != null) height * 0.70f else height * 0.50f
 
         canvas.save()

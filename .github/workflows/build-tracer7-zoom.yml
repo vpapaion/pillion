@@ -59,11 +59,11 @@ jobs:
           ./gradlew --stacktrace :composeApp:testDebugUnitTest :composeApp:assembleDebug
 
       - name: Name APK
-        run: cp composeApp/build/outputs/apk/debug/composeApp-debug.apk Pillion-Zoom-Tracer7-Bilingual-0.4.1.apk
+        run: cp composeApp/build/outputs/apk/debug/composeApp-debug.apk Pillion-Zoom-Tracer7-Bilingual-0.4.2.apk
 
       - name: Check APK and tests
         run: |
-          APK=Pillion-Zoom-Tracer7-Bilingual-0.4.1.apk
+          APK=Pillion-Zoom-Tracer7-Bilingual-0.4.2.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep '^package:'
           sha256sum "$APK"
@@ -77,7 +77,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Pillion-Zoom-Tracer7-Bilingual-0.4.1
-          path: Pillion-Zoom-Tracer7-Bilingual-0.4.1.apk
+          name: Pillion-Zoom-Tracer7-Bilingual-0.4.2
+          path: Pillion-Zoom-Tracer7-Bilingual-0.4.2.apk
           if-no-files-found: error
           retention-days: 30

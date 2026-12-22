@@ -88,6 +88,18 @@ class CaptureService : Service() {
         dashEnabled = intent?.getBooleanExtra(EXTRA_DASH_ENABLED, false) ?: false
         val screenOffDirectionsEnabled =
             intent?.getBooleanExtra(EXTRA_SCREEN_OFF_DIRECTIONS_ENABLED, false) ?: false
+        if (intent?.getBooleanExtra(EXTRA_MAP_ONLY, false) == true) {
+            try {
+                startForegroundTyped(ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            } catch (e: RuntimeException) {
+                runCatching { startForegroundTyped(ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) }
+                fail(tr("Check Bluetooth and location permissions.", "Έλεγξε τις άδειες Bluetooth και τοποθεσίας."))
+                return START_NOT_STICKY
+            }
+            runEngine(ScreenOffGoogleMapsScreenSource(this, null, maxOf(quality, 65)), maxFps)
+            return START_NOT_STICKY
+        }
         if (dashEnabled) {
             MirrorViewportState.initialize(this, zoomPercent, mirrorFocus)
             val component = packageManager.getLaunchIntentForPackage("com.google.android.apps.maps")
@@ -479,6 +491,7 @@ class CaptureService : Service() {
         private const val PROMOTE_GRACE_MS = 2500L
 
         const val ACTION_STOP = "app.pillion.action.STOP"
+        const val EXTRA_MAP_ONLY = "mapOnly"
         const val EXTRA_QUALITY = "quality"
         const val EXTRA_MAX_FPS = "maxFps"
         /** When true, the session switches to the dedicated dash display whenever the phone is locked. */
