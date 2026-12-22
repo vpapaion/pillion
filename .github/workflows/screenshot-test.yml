@@ -1,0 +1,43 @@
+name: Capture 0.4.2 Android screenshots
+on:
+  push:
+    branches: [agent/tracer7-bilingual-screenshots]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Pillion-Zoom-Tracer7-Bilingual-0.4.2
+          run-id: 51121148843
+          github-token: ${{ github.token }}
+          path: apk
+      - name: Verify identical release APK
+        run: echo '9380a93063e9ce77715e5cf74d3f3df534ccf7657151cbc839fe18391ceed130  apk/Pillion-Zoom-Tracer7-Bilingual-0.4.2.apk' | sha256sum --check
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Run APK on Android 35
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python3 tools/capture_ui.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Pillion-0.4.2-android-screenshots
+          path: screenshots/
+          if-no-files-found: warn
