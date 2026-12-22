@@ -1,5 +1,6 @@
 package app.pillion.android.nav
 
+import app.pillion.core.tr
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -164,8 +165,8 @@ class RoutePlannerActivity : ComponentActivity() {
                 busy = false
                 found.onSuccess {
                     results = it
-                    if (it.isEmpty()) error = "Nothing found for “$text”."
-                }.onFailure { error = "Search failed: ${it.message}" }
+                    if (it.isEmpty()) error = tr("Nothing found for “$text”.", "Δεν βρέθηκαν αποτελέσματα για «$text».")
+                }.onFailure { error = tr("Search failed: ${it.message}", "Αποτυχία αναζήτησης — ${it.message}") }
             }
         }
 
@@ -195,16 +196,16 @@ class RoutePlannerActivity : ComponentActivity() {
                     query = q
                     search(q)
                 }
-                else -> error = "Couldn't read a location from the shared link."
+                else -> error = tr("Couldn't read a location from the shared link.", "Δεν βρέθηκε τοποθεσία στον κοινόχρηστο σύνδεσμο.")
             }
         }
 
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp, vertical = 14.dp),
         ) {
-            Text("Navigate on the dash", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(tr("Navigate on the dash", "Πλοήγηση στο καντράν"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
-                "Pillion draws the route and turns itself, so the Tracer keeps updating with the phone locked.",
+                tr("Pillion draws the route and turns itself, so the Tracer keeps updating with the phone locked.", "Το Pillion σχεδιάζει τη διαδρομή και τις στροφές, ώστε το καντράν του Tracer να ενημερώνεται με κλειδωμένο κινητό."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -218,13 +219,12 @@ class RoutePlannerActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Battery saver may freeze the dash", fontWeight = FontWeight.Bold)
+                        Text(tr("Battery saver may freeze the dash", "Η εξοικονόμηση μπαταρίας μπορεί να παγώσει τον χάρτη"), fontWeight = FontWeight.Bold)
                         Text(
-                            "With the screen off, Android can throttle GPS for this app. Allow it to run " +
-                                "unrestricted (on Xiaomi also: App info → Battery saver → No restrictions).",
+                            tr("With the screen off, Android can throttle GPS for this app. Allow it to run unrestricted (on Xiaomi also: App info → Battery saver → No restrictions).", "Με κλειστή οθόνη το Android ενδέχεται να περιορίζει το GPS. Επίτρεψε τη λειτουργία χωρίς περιορισμούς. Στα Xiaomi πήγαινε στις Πληροφορίες εφαρμογής → Εξοικονόμηση μπαταρίας → Χωρίς περιορισμούς."),
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        OutlinedButton(onClick = { requestBatteryExemption() }) { Text("Don't restrict battery") }
+                        OutlinedButton(onClick = { requestBatteryExemption() }) { Text(tr("Don't restrict battery", "Χωρίς περιορισμούς μπαταρίας")) }
                     }
                 }
             }
@@ -236,12 +236,12 @@ class RoutePlannerActivity : ComponentActivity() {
                     onValueChange = { query = it },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
-                    label = { Text("Destination") },
+                    label = { Text(tr("Destination", "Προορισμός")) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { search(query) }),
                 )
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { search(query) }, enabled = !busy) { Text("Search") }
+                Button(onClick = { search(query) }, enabled = !busy) { Text(tr("Search", "Αναζήτηση")) }
             }
             if (busy) {
                 Spacer(Modifier.height(10.dp))
@@ -271,8 +271,7 @@ class RoutePlannerActivity : ComponentActivity() {
                 }
             }
             Text(
-                "Tip: in Google Maps, open a place → Share → Pillion. " +
-                    "Routing: OpenStreetMap / Valhalla (motorcycle). Search: Nominatim.",
+                tr("Tip: in Google Maps, open a place → Share → Pillion. Routing: OpenStreetMap / Valhalla (motorcycle). Search: Nominatim.", "Στο Google Maps επίλεξε μια τοποθεσία → Κοινοποίηση → Pillion. Για διαδρομές μοτοσικλέτας χρησιμοποιούνται OpenStreetMap / Valhalla και για αναζήτηση το Nominatim."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -282,19 +281,19 @@ class RoutePlannerActivity : ComponentActivity() {
     @Composable
     private fun StatusCard(status: RouteNavigationState.Status, onStop: () -> Unit) {
         val (title, detail) = when (status) {
-            RouteNavigationState.Status.Idle -> "No active route" to
-                "Pick a destination below. Start the Bluetooth session in Pillion as usual."
-            is RouteNavigationState.Status.Calculating -> "Calculating route…" to
-                (status.destinationName + "\nThe route is computed from your GPS position once the bike session runs.")
-            is RouteNavigationState.Status.Failed -> "Route not available" to
+            RouteNavigationState.Status.Idle -> tr("No active route", "Δεν υπάρχει ενεργή διαδρομή") to
+                tr("Pick a destination below. Start the Bluetooth session in Pillion as usual.", "Επίλεξε προορισμό παρακάτω. Ξεκίνησε τη σύνδεση Bluetooth στο Pillion όπως συνήθως.")
+            is RouteNavigationState.Status.Calculating -> tr("Calculating route…", "Υπολογισμός διαδρομής…") to
+                (status.destinationName + tr("\nThe route is computed from your GPS position once the bike session runs.", "\nΗ διαδρομή θα υπολογιστεί από τη θέση GPS όταν ξεκινήσει η σύνδεση με τη μηχανή."))
+            is RouteNavigationState.Status.Failed -> tr("Route not available", "Μη διαθέσιμη διαδρομή") to
                 (status.destinationName + " — " + status.message)
-            is RouteNavigationState.Status.Arrived -> "Arrived" to status.destinationName
+            is RouteNavigationState.Status.Arrived -> tr("Arrived", "Άφιξη") to status.destinationName
             is RouteNavigationState.Status.Active -> {
                 val g = status.guidance
-                ("To " + status.route.destinationName) to (
+                (tr("To ", "Προς ") + status.route.destinationName) to (
                     NavFormat.distance(g?.remainingMeters ?: status.route.totalMeters) + " · " +
                         NavFormat.duration(g?.remainingSeconds ?: status.route.totalSeconds) +
-                        (g?.let { gg -> gg.next?.let { "\nNext: " + (it.street ?: it.instruction) + " in " + NavFormat.distance(gg.metersToNext) } } ?: "")
+                        (g?.let { gg -> gg.next?.let { tr("\nNext: ", "\nΕπόμενη στροφή — ") + (it.street ?: it.instruction) + tr(" in ", " σε ") + NavFormat.distance(gg.metersToNext) } } ?: "")
                     )
             }
         }
@@ -310,7 +309,7 @@ class RoutePlannerActivity : ComponentActivity() {
                     status is RouteNavigationState.Status.Calculating ||
                     status is RouteNavigationState.Status.Failed
                 if (navigating) {
-                    OutlinedButton(onClick = onStop) { Text("Stop navigation") }
+                    OutlinedButton(onClick = onStop) { Text(tr("Stop navigation", "Διακοπή πλοήγησης")) }
                 }
             }
         }

@@ -1,5 +1,6 @@
 package app.pillion.core.headunit
 
+import app.pillion.core.tr
 /**
  * First-party (built-in) head-unit profiles. These register through the same [HeadUnitRegistry] API a
  * plugin would, so the extension surface is dogfooded. Add a bike = add a profile here (or, later, a
@@ -9,26 +10,26 @@ package app.pillion.core.headunit
 /** Yamaha NaviLite — Bluetooth slideshow (Path A, the original Pillion path). */
 object NaviLiteProfile : HeadUnitProfile {
     override val id = "yamaha-navilite"
-    override val displayName = "StreetCross-compatible (Bluetooth)"
+    override val displayName get() = tr("StreetCross-compatible (Bluetooth)", "Συμβατό με StreetCross (Bluetooth)")
     override val vendor = "Yamaha"
     override val linkKind = LinkKind.BluetoothRfcomm   // iOS resolves this to MFi in its SessionFactory
     override val requiresUsb = false
     override val videoPreference = VideoPreference.JpegSlideshow(quality = 40)
     override val identity: AppIdentity? = null
     override val compatibleApp = "StreetCross"
-    override val exampleBikes = "MT-07 · MT-09 · XSR900 · R9 · Tracer — any bike that uses the StreetCross app"
+    override val exampleBikes get() = tr("MT-07 · MT-09 · XSR900 · R9 · Tracer — any bike that uses the StreetCross app", "MT-07 · MT-09 · XSR900 · R9 · Tracer και κάθε μηχανή με StreetCross")
 }
 
 /** Yamaha SDL / Motorize-compatible — USB full-motion H.264 (Path B). Proven on a real Tracer. */
 object SdlProfile : HeadUnitProfile {
     override val id = "yamaha-sdl"
-    override val displayName = "Motorize-compatible (USB)"
+    override val displayName get() = tr("Motorize-compatible (USB)", "Συμβατό με Motorize (USB)")
     override val vendor = "Yamaha"
     override val linkKind = LinkKind.UsbAoa            // iOS resolves this to iAP2/EAP in its SessionFactory
     override val requiresUsb = true
     override val videoPreference = VideoPreference.H264(maxBitrateBps = null) // resolved from the dash's caps
     override val compatibleApp = "Motorize"
-    override val exampleBikes = "Tracer 9 GT+ and other bikes with a USB Garmin dash (Motorize app)"
+    override val exampleBikes get() = tr("Tracer 9 GT+ and other bikes with a USB Garmin dash (Motorize app)", "Tracer 9 GT+ και άλλες μηχανές με οθόνη Garmin μέσω USB (Motorize)")
     // The identity the Tracer accepts (proven). For DISTRIBUTION this should be user-supplied
     // (bring-your-own-identity, see docs/ARCHITECTURE_HEADUNITS.md) rather than baked in; kept here so
     // the launch build connects out of the box for testing.

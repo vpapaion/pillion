@@ -10,7 +10,7 @@ fun selectRideBanner(alerts: List<RideAlert>, nowMs: Long, showNames: Boolean): 
         (if (it.kind == AlertKind.CALL) 30_000L else 8_000L) }
     val alert = recent.filter { it.kind == AlertKind.CALL }.maxByOrNull { it.receivedMs }
         ?: recent.maxByOrNull { it.receivedMs } ?: return null
-    val label = if (alert.kind == AlertKind.CALL) "CALL" else "MESSAGE"
+    val label = if (alert.kind == AlertKind.CALL) tr("CALL", "ΚΛΗΣΗ") else tr("MESSAGE", "ΜΗΝΥΜΑ")
     val name = alert.title.trim().take(40)
     return if (showNames && name.isNotEmpty()) "$label  ·  $name" else label
 }

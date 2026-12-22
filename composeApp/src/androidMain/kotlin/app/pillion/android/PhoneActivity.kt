@@ -1,5 +1,6 @@
 package app.pillion.android
 
+import app.pillion.core.tr
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -48,45 +49,45 @@ class PhoneActivity : ComponentActivity() {
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Calls & messages", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                    TextButton(onClick = { finish() }) { Text("Done") }
+                    Text(tr("Calls & messages", "Κλήσεις και μηνύματα"), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                    TextButton(onClick = { finish() }) { Text(tr("Done", "Τέλος")) }
                 }
-                Text("Use these controls while parked. Only active Android notifications appear here.",
+                Text(tr("Use these controls while parked. Only active Android notifications appear here.", "Χειρίσου την εφαρμογή μόνο όταν είσαι σταθμευμένος. Εδώ εμφανίζονται οι ενεργές ειδοποιήσεις του Android."),
                     style = MaterialTheme.typography.bodyMedium)
             }
             item {
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                     Column(Modifier.padding(16.dp)) {
-                        Text(if (online) "Notification access connected" else "Notification access required",
+                        Text(if (online) tr("Notification access connected", "Η πρόσβαση στις ειδοποιήσεις είναι ενεργή") else tr("Notification access required", "Απαιτείται πρόσβαση στις ειδοποιήσεις"),
                             fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(6.dp))
-                        Text("Android grants access to all notifications. Pillion filters calls, messages and Maps on this phone. No inbox history is saved.",
+                        Text(tr("Android grants access to all notifications. Pillion filters calls, messages and Maps on this phone. No inbox history is saved.", "Το Android παρέχει πρόσβαση σε όλες τις ειδοποιήσεις. Το Pillion φιλτράρει τοπικά κλήσεις, μηνύματα και οδηγίες Google Maps. Δεν αποθηκεύει ιστορικό μηνυμάτων."),
                             style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = {
                             runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
                                 .onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
-                        }) { Text(if (online) "Manage access" else "Grant access") }
+                        }) { Text(if (online) tr("Manage access", "Διαχείριση πρόσβασης") else tr("Grant access", "Παραχώρηση πρόσβασης")) }
                     }
                 }
             }
             item {
-                Preference("Calls", prefs.calls) { save(prefs.copy(calls = it)) }
-                Preference("Messages", prefs.messages) { save(prefs.copy(messages = it)) }
+                Preference(tr("Calls", "Κλήσεις"), prefs.calls) { save(prefs.copy(calls = it)) }
+                Preference(tr("Messages", "Μηνύματα"), prefs.messages) { save(prefs.copy(messages = it)) }
                 HorizontalDivider()
-                Preference("Banners on Tracer 7", prefs.dashboard) { save(prefs.copy(dashboard = it)) }
-                Preference("Show notification titles", prefs.names, prefs.dashboard) {
+                Preference(tr("Banners on Tracer 7", "Ειδοποιήσεις στο Tracer 7"), prefs.dashboard) { save(prefs.copy(dashboard = it)) }
+                Preference(tr("Show notification titles", "Εμφάνιση τίτλων ειδοποιήσεων"), prefs.names, prefs.dashboard) {
                     save(prefs.copy(names = it))
                 }
-                Text("Banners are generic by default. Titles may reveal a name, number or other private text. Full-screen sharing can also show system pop-ups.",
+                Text(tr("Banners are generic by default. Titles may reveal a name, number or other private text. Full-screen sharing can also show system pop-ups.", "Από προεπιλογή φαίνεται μόνο το είδος της ειδοποίησης. Ο τίτλος μπορεί να περιέχει όνομα, αριθμό ή ιδιωτικό κείμενο. Η κοινή χρήση ολόκληρης της οθόνης μπορεί να εμφανίσει και αναδυόμενες ειδοποιήσεις του συστήματος."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             item {
-                Text("Active notifications (" + active.size + ")", style = MaterialTheme.typography.titleMedium)
-                Text(if (!prefs.calls && !prefs.messages) "Enable calls or messages above."
-                    else if (!online) "Allow notification access for Pillion Zoom."
-                    else if (active.isEmpty()) "No active calls or messages."
-                    else "Available actions are supplied by each app. Swipe the buttons to see more.",
+                Text(tr("Active notifications (", "Ενεργές ειδοποιήσεις (") + active.size + ")", style = MaterialTheme.typography.titleMedium)
+                Text(if (!prefs.calls && !prefs.messages) tr("Enable calls or messages above.", "Ενεργοποίησε τις κλήσεις ή τα μηνύματα παραπάνω.")
+                    else if (!online) tr("Allow notification access for Pillion Zoom.", "Επίτρεψε στο Pillion Zoom την πρόσβαση στις ειδοποιήσεις.")
+                    else if (active.isEmpty()) tr("No active calls or messages.", "Δεν υπάρχουν ενεργές κλήσεις ή μηνύματα.")
+                    else tr("Available actions are supplied by each app. Swipe the buttons to see more.", "Οι ενέργειες εξαρτώνται από την εφαρμογή. Σύρε τα κουμπιά οριζόντια για περισσότερες επιλογές."),
                     style = MaterialTheme.typography.bodySmall)
             }
             items(active, key = { it.key }) { notification -> PhoneCard(notification) }
@@ -106,18 +107,18 @@ class PhoneActivity : ComponentActivity() {
         var typing by remember(entry.key) { mutableStateOf(false) }
         var draft by remember(entry.key, entry.alert.title) { mutableStateOf("") }
         fun report(ok: Boolean) {
-            if (!ok) Toast.makeText(this, "Action unavailable. Open the original app.", Toast.LENGTH_SHORT).show()
+            if (!ok) Toast.makeText(this, tr("Action unavailable. Open the original app.", "Μη διαθέσιμη ενέργεια. Άνοιξε την αρχική εφαρμογή."), Toast.LENGTH_SHORT).show()
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp)) {
-                val kind = if (entry.alert.kind == AlertKind.CALL) "CALL" else "MESSAGE"
+                val kind = if (entry.alert.kind == AlertKind.CALL) tr("CALL", "ΚΛΗΣΗ") else tr("MESSAGE", "ΜΗΝΥΜΑ")
                 Text(kind + "  ·  " + entry.source, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary)
                 Text(entry.alert.title.ifBlank { kind }, style = MaterialTheme.typography.titleMedium)
                 if (entry.body.isNotBlank()) Text(entry.body, style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (entry.reply != null) {
-                        Button(onClick = { typing = !typing }) { Text(if (typing) "Cancel" else "Reply") }
+                        Button(onClick = { typing = !typing }) { Text(if (typing) tr("Cancel", "Ακύρωση") else tr("Reply", "Απάντηση")) }
                     }
                     entry.actions.forEach { action ->
                         OutlinedButton(onClick = { report(PhoneCenter.perform(this@PhoneActivity, entry, action)) }) {
@@ -126,14 +127,14 @@ class PhoneActivity : ComponentActivity() {
                     }
                     if (entry.open != null) TextButton(onClick = {
                         report(PhoneCenter.perform(this@PhoneActivity, entry))
-                    }) { Text("Open") }
+                    }) { Text(tr("Open", "Άνοιγμα")) }
                     if (entry.clearable) TextButton(onClick = {
                         report(PhoneCenter.perform(this@PhoneActivity, entry, dismiss = true))
-                    }) { Text("Dismiss") }
+                    }) { Text(tr("Dismiss", "Απόρριψη ειδοποίησης")) }
                 }
                 if (typing && entry.reply != null) {
                     OutlinedTextField(value = draft, onValueChange = { draft = it.take(300) },
-                        label = { Text("Reply to " + entry.alert.title.take(32)) },
+                        label = { Text(tr("Reply to ", "Απάντηση σε ") + entry.alert.title.take(32)) },
                         modifier = Modifier.fillMaxWidth(), maxLines = 4)
                     Button(onClick = {
                         val sent = PhoneCenter.perform(this@PhoneActivity, entry, reply = draft.trim())
@@ -142,7 +143,7 @@ class PhoneActivity : ComponentActivity() {
                             draft = ""
                             typing = false
                         }
-                    }, enabled = draft.isNotBlank(), modifier = Modifier.align(Alignment.End)) { Text("Send") }
+                    }, enabled = draft.isNotBlank(), modifier = Modifier.align(Alignment.End)) { Text(tr("Send", "Αποστολή")) }
                 }
             }
         }

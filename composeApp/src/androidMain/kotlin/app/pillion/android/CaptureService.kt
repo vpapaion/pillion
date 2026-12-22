@@ -1,5 +1,6 @@
 package app.pillion.android
 
+import app.pillion.core.tr
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -120,7 +121,7 @@ class CaptureService : Service() {
         val data = resultData
         if (resultCode == 0 || data == null) {
             runCatching { startForegroundTyped(ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) }
-            fail("Screen capture not granted — tap Start again"); return
+            fail(tr("Screen capture not granted — tap Start again", "Δεν δόθηκε άδεια καταγραφής. Πάτησε ξανά «Έναρξη προβολής».")); return
         }
         // Keep location active across lock on Android 14+: while-in-use location is only legal
         // if the foreground service has location type and was launched from a visible activity.
@@ -145,11 +146,11 @@ class CaptureService : Service() {
             DiagnosticLog.e(TAG, "media projection FGS rejected — stale capture grant")
             resultCode = 0; resultData = null
             runCatching { startForegroundTyped(ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) }
-            fail("Screen capture expired — tap Start again"); return
+            fail(tr("Screen capture expired — tap Start again", "Η άδεια καταγραφής έληξε. Πάτησε ξανά «Έναρξη προβολής».")); return
         }
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val projection = runCatching { mpm.getMediaProjection(resultCode, data) }.getOrNull() ?: run {
-            fail("screen capture denied"); return
+            fail(tr("screen capture denied", "Δεν επιτράπηκε η καταγραφή οθόνης")); return
         }
         // The grant is single-use; clear it so a later restart can't reuse a dead token (→ crash).
         resultCode = 0; resultData = null
@@ -175,11 +176,11 @@ class CaptureService : Service() {
         try {
             startForegroundTyped(ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } catch (t: Throwable) {
-            fail("VD foreground service unavailable")
+            fail(tr("VD foreground service unavailable", "Η υπηρεσία ανεξάρτητης οθόνης δεν είναι διαθέσιμη"))
             return
         }
         if (component.isNullOrBlank()) {
-            fail("Install Google Maps or disable Dedicated dash display")
+            fail(tr("Install Google Maps or disable Dedicated dash display", "Εγκατάστησε το Google Maps ή απενεργοποίησε την ανεξάρτητη οθόνη"))
             return
         }
         val source = DashStreamScreenSource(this, dpi, margins, marginColor)
@@ -201,7 +202,7 @@ class CaptureService : Service() {
                 .onFailure {
                     if (!stopping) {
                         Log.e(TAG, "VD helper failed", it)
-                        fail(it.message ?: "VD helper unavailable")
+                        fail(it.message ?: tr("VD helper unavailable", "Η βοηθητική υπηρεσία δεν είναι διαθέσιμη"))
                     }
                 }
         }
@@ -308,8 +309,8 @@ class CaptureService : Service() {
             mirror.state.collect { state ->
                 _state.value = state
                 when (state) {
-                    is MirrorState.Streaming -> updateNotification("Streaming — ${state.kbPerFrame} KB/frame")
-                    MirrorState.Connecting -> updateNotification("Connecting to dash…")
+                    is MirrorState.Streaming -> updateNotification(tr("Streaming — ${state.kbPerFrame} KB/frame", "Μετάδοση — ${state.kbPerFrame} KB/καρέ"))
+                    MirrorState.Connecting -> updateNotification(tr("Connecting to dash…", "Σύνδεση με το καντράν…"))
                     is MirrorState.Error -> { updateNotification(state.message); stopSelf() }
                     else -> {}
                 }
@@ -363,7 +364,7 @@ class CaptureService : Service() {
 
     /** Foreground with the right service type: mediaProjection for mirror, connectedDevice for dash. */
     private fun startForegroundTyped(type: Int) {
-        val notification = buildNotification("Connecting to dash…")
+        val notification = buildNotification(tr("Connecting to dash…", "Σύνδεση με το καντράν…"))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIF_ID, notification, type)
         } else {
@@ -386,14 +387,14 @@ class CaptureService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(
-                NotificationChannel(RESUME_CHANNEL_ID, "Resume dash mirroring", NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(RESUME_CHANNEL_ID, tr("Resume dash mirroring", "Συνέχιση προβολής στο καντράν"), NotificationManager.IMPORTANCE_HIGH),
             )
             val pending = PendingIntent.getActivity(
                 this, 7, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val n = Notification.Builder(this, RESUME_CHANNEL_ID)
-                .setContentTitle("Show your app on the dash again")
-                .setContentText("Android stopped screen sharing when the phone locked. Tap to share again.")
+                .setContentTitle(tr("Show your app on the dash again", "Επιστροφή της εφαρμογής στο καντράν"))
+                .setContentText(tr("Android stopped screen sharing when the phone locked. Tap to share again.", "Το Android σταμάτησε την κοινή χρήση όταν κλειδώθηκε το κινητό. Πάτησε για συνέχεια."))
                 .setSmallIcon(android.R.drawable.ic_menu_share)
                 .setContentIntent(pending)
                 .setAutoCancel(true)
@@ -438,7 +439,7 @@ class CaptureService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             runCatching { getSystemService(NotificationManager::class.java).cancel(RESUME_NOTIF_ID) }
         }
-        updateNotification("Screen sharing resumed")
+        updateNotification(tr("Screen sharing resumed", "Η προβολή συνεχίζεται"))
     }
 
     private fun buildNotification(text: String): Notification {
@@ -447,14 +448,14 @@ class CaptureService : Service() {
                 NotificationChannel(CHANNEL_ID, "Pillion", NotificationManager.IMPORTANCE_LOW),
             )
             Notification.Builder(this, CHANNEL_ID)
-                .setContentTitle("Pillion — mirroring to dash")
+                .setContentTitle(tr("Pillion — mirroring to dash", "Pillion — προβολή στο καντράν"))
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_menu_share)
                 .build()
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
-                .setContentTitle("Pillion — mirroring to dash")
+                .setContentTitle(tr("Pillion — mirroring to dash", "Pillion — προβολή στο καντράν"))
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_menu_share)
                 .build()

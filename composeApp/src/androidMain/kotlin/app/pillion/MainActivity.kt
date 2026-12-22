@@ -1,5 +1,6 @@
 package app.pillion
 
+import app.pillion.core.tr
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -205,10 +206,10 @@ class MainActivity : ComponentActivity() {
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Pillion diagnostic log (${AppInfo.VERSION})")
+                putExtra(Intent.EXTRA_SUBJECT, tr("Pillion diagnostic log (${AppInfo.VERSION})", "Διαγνωστικά Pillion (${AppInfo.VERSION})"))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            startActivity(Intent.createChooser(intent, "Share Pillion diagnostic log"))
+            startActivity(Intent.createChooser(intent, tr("Share Pillion diagnostic log", "Κοινοποίηση διαγνωστικών Pillion")))
         }
     }
 }

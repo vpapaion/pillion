@@ -1,5 +1,6 @@
 package app.pillion.ui
 
+import app.pillion.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +68,7 @@ internal fun HomeScreen(
             IconButton(onClick = onOpenSettings, modifier = Modifier.align(Alignment.TopEnd)) {
                 Icon(
                     Icons.Filled.Settings,
-                    contentDescription = "Settings",
+                    contentDescription = tr("Settings", "Ρυθμίσεις"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -87,12 +88,12 @@ internal fun HomeScreen(
             }
         }
         if (dedicated) {
-            Text("Dedicated display  ·  Start, open Google Maps, then lock the phone.",
+            Text(tr("Dedicated display  ·  Start, open Google Maps, then lock the phone.", "Ανεξάρτητη οθόνη · Ξεκίνησε την προβολή, άνοιξε το Google Maps και κλείδωσε το κινητό."),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         }
         if (onOpenPhone != null) {
             androidx.compose.material3.OutlinedButton(onClick = onOpenPhone, modifier = Modifier.fillMaxWidth()) {
-                Text("Calls & messages")
+                Text(tr("Calls & messages", "Κλήσεις και μηνύματα"))
             }
             Spacer(Modifier.height(6.dp))
         }
@@ -100,7 +101,7 @@ internal fun HomeScreen(
             androidx.compose.material3.OutlinedButton(
                 onClick = onOpenRoutePlanner,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Navigate on dash (works with phone locked)") }
+            ) { Text(tr("Navigate on dash (works with phone locked)", "Πλοήγηση με κλειστή οθόνη")) }
             Spacer(Modifier.height(10.dp))
         }
         PrimaryButton(state, onStart, onStop)
@@ -120,7 +121,7 @@ private fun UpdateReminder(version: String, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                "Update available — $version",
+                tr("Update available — $version", "Διαθέσιμη ενημέρωση — $version"),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.primary,
@@ -145,7 +146,7 @@ private fun Wordmark() {
             letterSpacing = 0.5.sp,
         )
         Text(
-            "your screen, on the bike dash",
+            tr("your screen, on the bike dash", "η οθόνη σου στο καντράν"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -164,7 +165,7 @@ private fun StatusDisplay(state: MirrorState) {
                     modifier = Modifier.size(34.dp),
                 )
                 Spacer(Modifier.height(16.dp))
-                Text("Connecting to dash…", style = MaterialTheme.typography.titleMedium)
+                Text(tr("Connecting to dash…", "Σύνδεση με το καντράν…"), style = MaterialTheme.typography.titleMedium)
             }
             is MirrorState.Streaming -> {
                 Text(
@@ -175,13 +176,13 @@ private fun StatusDisplay(state: MirrorState) {
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    "fps",
+                    tr("fps", "καρέ/δ."),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "mirroring • ${state.kbPerFrame} KB per frame",
+                    tr("mirroring • ${state.kbPerFrame} KB per frame", "προβολή • ${state.kbPerFrame} KB ανά καρέ"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -189,10 +190,10 @@ private fun StatusDisplay(state: MirrorState) {
             MirrorState.Broadcasting -> {
                 StatusDot(MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.height(14.dp))
-                Text("Broadcasting", style = MaterialTheme.typography.titleMedium)
+                Text(tr("Broadcasting", "Μετάδοση"), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Open Waze or Google Maps — it's on your dash.",
+                    tr("Open Waze or Google Maps — it's on your dash.", "Άνοιξε το Waze ή το Google Maps για προβολή στο καντράν."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -201,7 +202,7 @@ private fun StatusDisplay(state: MirrorState) {
             is MirrorState.Error -> {
                 StatusDot(MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(14.dp))
-                Text("Disconnected", style = MaterialTheme.typography.titleMedium)
+                Text(tr("Disconnected", "Αποσυνδέθηκε"), style = MaterialTheme.typography.titleMedium)
                 Text(
                     state.message,
                     style = MaterialTheme.typography.bodyMedium,
@@ -221,15 +222,15 @@ private fun StatusDot(color: Color) {
 @Composable
 private fun ConnectGuide() {
     val steps = listOf(
-        "Pair your phone with the bike in your Bluetooth settings (one time only).",
-        "Mount the phone in landscape and turn on auto-rotate, so the map fills the dash.",
-        "On the bike, switch the dash to Navigation mode.",
-        "Tap Start mirroring, then choose \"Entire screen\" and allow capture.",
-        "Open Waze or Google Maps — it appears on your dash.",
+        tr("Pair your phone with the bike in your Bluetooth settings (one time only).", "Κάνε μία φορά σύζευξη του κινητού με τη μηχανή από τις ρυθμίσεις Bluetooth."),
+        tr("Mount the phone in landscape and turn on auto-rotate, so the map fills the dash.", "Τοποθέτησε το κινητό οριζόντια και ενεργοποίησε την αυτόματη περιστροφή για να γεμίσει ο χάρτης την οθόνη."),
+        tr("On the bike, switch the dash to Navigation mode.", "Επίλεξε τη λειτουργία πλοήγησης στο καντράν της μηχανής."),
+        tr("Tap Start mirroring, then choose \"Entire screen\" and allow capture.", "Πάτησε «Έναρξη προβολής», επίλεξε «Ολόκληρη οθόνη» και επίτρεψε την καταγραφή."),
+        tr("Open Waze or Google Maps — it appears on your dash.", "Άνοιξε το Waze ή το Google Maps για να εμφανιστεί στο καντράν."),
     )
     Column(Modifier.fillMaxWidth()) {
         Text(
-            "Before you ride",
+            tr("Before you ride", "Πριν ξεκινήσεις"),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
@@ -279,7 +280,7 @@ private fun PrimaryButton(state: MirrorState, onStart: () -> Unit, onStop: () ->
         ),
     ) {
         Text(
-            if (active) "Stop mirroring" else "Start mirroring",
+            if (active) tr("Stop mirroring", "Διακοπή προβολής") else tr("Start mirroring", "Έναρξη προβολής"),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
@@ -288,5 +289,5 @@ private fun PrimaryButton(state: MirrorState, onStart: () -> Unit, onStop: () ->
 
 private fun formatFps(fps: Double): String {
     val rounded = (fps * 10).toInt()
-    return "${rounded / 10}.${rounded % 10}"
+    return tr("${rounded / 10}.${rounded % 10}", "${rounded / 10},${rounded % 10}")
 }

@@ -1,5 +1,6 @@
 package app.pillion.ui
 
+import app.pillion.core.tr
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
@@ -78,6 +79,7 @@ fun OnboardingScreen(
 
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 28.dp, vertical = 12.dp)) {
+            LanguagePicker()
             // Top bar — Skip on intro pages only.
             Box(Modifier.fillMaxWidth().height(40.dp)) {
                 if (pager.currentPage < selectionPage) {
@@ -85,7 +87,7 @@ fun OnboardingScreen(
                         onClick = { scope.launch { pager.animateScrollToPage(selectionPage) } },
                         modifier = Modifier.align(Alignment.CenterEnd),
                     ) {
-                        Text("Skip", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("Skip", "Παράλειψη"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -118,7 +120,7 @@ fun OnboardingScreen(
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
-                    Text("Continue", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(tr("Continue", "Συνέχεια"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
             } else {
                 // Keep the bottom height stable so the dots don't jump when the button disappears.
@@ -144,15 +146,14 @@ private fun WelcomePage() {
         Text(BRAND, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
         Spacer(Modifier.height(12.dp))
         Text(
-            "Turn your phone into your motorcycle's dash.",
+            tr("Turn your phone into your motorcycle's dash.", "Η οθόνη του κινητού σου στο καντράν της μηχανής."),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Navigation, speed and maps — projected right onto the screen built into your bike, where you can " +
-                "actually see them at a glance.",
+            tr("Navigation, speed and maps — projected right onto the screen built into your bike, where you can actually see them at a glance.", "Δες την πλοήγηση, την ταχύτητα και τους χάρτες με μια ματιά στην ενσωματωμένη οθόνη της μηχανής σου."),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -167,10 +168,10 @@ private fun HowItConnectsPage() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("How it connects", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(tr("How it connects", "Τρόποι σύνδεσης"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(
-            "Two ways to reach the dash, depending on what your bike supports.",
+            tr("Two ways to reach the dash, depending on what your bike supports.", "Δύο επιλογές ανάλογα με τον εξοπλισμό της μηχανής."),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -178,19 +179,19 @@ private fun HowItConnectsPage() {
         FeatureRow(
             Icons.Filled.Bluetooth,
             "Bluetooth",
-            "Wireless. Sends a fast slideshow of your screen — perfect for turn-by-turn navigation.",
+            tr("Wireless. Sends a fast slideshow of your screen — perfect for turn-by-turn navigation.", "Ασύρματη μετάδοση διαδοχικών εικόνων της οθόνης, κατάλληλη για οδηγίες στροφή προς στροφή."),
         )
         Spacer(Modifier.height(18.dp))
         FeatureRow(
             Icons.Filled.Usb,
             "USB",
-            "A wired connection with smooth, full-motion video — great for maps and live navigation.",
+            tr("A wired connection with smooth, full-motion video — great for maps and live navigation.", "Ενσύρματη σύνδεση με ομαλή ροή βίντεο για χάρτες και ζωντανή πλοήγηση."),
         )
         Spacer(Modifier.height(18.dp))
         FeatureRow(
             Icons.Filled.Map,
-            "More bikes over time",
-            "We're adding support for more motorcycles and dashes — just keep the app updated.",
+            tr("More bikes over time", "Περισσότερα μοντέλα στο μέλλον"),
+            tr("We're adding support for more motorcycles and dashes — just keep the app updated.", "Προσθέτουμε υποστήριξη για νέες μηχανές και οθόνες. Διατήρησε την εφαρμογή ενημερωμένη."),
         )
     }
 }
@@ -198,10 +199,10 @@ private fun HowItConnectsPage() {
 @Composable
 private fun SelectionPage(profiles: List<HeadUnitProfile>, onSelect: (HeadUnitProfile) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text("Choose your motorcycle", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(tr("Choose your motorcycle", "Επίλεξε τη μηχανή σου"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(
-            "Pick the head unit your bike uses. You can change this anytime in Settings.",
+            tr("Pick the head unit your bike uses. You can change this anytime in Settings.", "Επίλεξε το σύστημα που χρησιμοποιεί η μηχανή σου. Μπορείς να το αλλάξεις από τις Ρυθμίσεις."),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -216,8 +217,7 @@ private fun SelectionPage(profiles: List<HeadUnitProfile>, onSelect: (HeadUnitPr
 @Composable
 private fun TrademarkNotice() {
     Text(
-        "Yamaha, StreetCross and Motorize are trademarks of their respective owners. Pillion is an " +
-            "independent project and is not affiliated with, endorsed, or sponsored by them.",
+        tr("Yamaha, StreetCross and Motorize are trademarks of their respective owners. Pillion is an independent project and is not affiliated with, endorsed, or sponsored by them.", "Τα Yamaha, StreetCross και Motorize είναι εμπορικά σήματα των αντίστοιχων κατόχων τους. Το Pillion είναι ανεξάρτητο έργο χωρίς σύνδεση, έγκριση ή χορηγία από τους κατόχους."),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
         textAlign = TextAlign.Center,
@@ -240,12 +240,12 @@ private fun BikeCard(profile: HeadUnitProfile, onClick: () -> Unit) {
             Spacer(Modifier.size(16.dp))
             Column(Modifier.weight(1f)) {
                 // Framed by the Garmin companion app it works with (nominative compatibility), not "Yamaha".
-                val title = if (profile.compatibleApp.isNotEmpty()) "${profile.compatibleApp}-compatible"
+                val title = if (profile.compatibleApp.isNotEmpty()) tr("${profile.compatibleApp}-compatible", "Συμβατό με ${profile.compatibleApp}")
                 else profile.displayName
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    if (usb) "USB cable to the bike" else "Wireless over Bluetooth",
+                    if (usb) tr("USB cable to the bike", "Καλώδιο USB στη μηχανή") else tr("Wireless over Bluetooth", "Ασύρματα μέσω Bluetooth"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -272,8 +272,8 @@ private fun BikeCard(profile: HeadUnitProfile, onClick: () -> Unit) {
 @Composable
 private fun CapabilityPill(video: VideoPreference) {
     val (label, icon) = when (video) {
-        is VideoPreference.H264 -> "Full-motion video" to Icons.Filled.Bolt
-        is VideoPreference.JpegSlideshow -> "Slideshow" to Icons.Filled.Speed
+        is VideoPreference.H264 -> tr("Full-motion video", "Συνεχές βίντεο") to Icons.Filled.Bolt
+        is VideoPreference.JpegSlideshow -> tr("Slideshow", "Διαδοχικές εικόνες") to Icons.Filled.Speed
     }
     Surface(
         shape = RoundedCornerShape(8.dp),

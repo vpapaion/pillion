@@ -1,5 +1,6 @@
 package app.pillion.android
 
+import app.pillion.core.tr
 import android.content.Context
 import app.pillion.core.GoogleMapsDirection
 import java.util.concurrent.CopyOnWriteArrayList
@@ -11,7 +12,7 @@ internal data class GoogleMapsNotificationDebug(
     val ongoing: Boolean = false,
     val postTime: Long = 0L,
     val lines: List<String> = emptyList(),
-    val note: String = "No Google Maps notification seen",
+    val note: String = tr("No Google Maps notification seen", "Δεν βρέθηκε ειδοποίηση Google Maps"),
 )
 
 /** Runtime Google Maps instruction shared by notification listener and both dashboard renderers. */

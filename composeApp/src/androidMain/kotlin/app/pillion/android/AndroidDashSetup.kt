@@ -1,5 +1,6 @@
 package app.pillion.android
 
+import app.pillion.core.tr
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -84,19 +85,19 @@ class AndroidDashSetup(
     }
 
     private fun prepareHelper() {
-        _state.value = DashState(DashStage.Connecting, "Preparing dash display for offline rides...")
+        _state.value = DashState(DashStage.Connecting, tr("Preparing dash display for offline rides...", "Προετοιμασία προβολής χωρίς Wi-Fi…"))
         runCatching {
             DashHelper.ensureRunning(context, 65, settings.dashResolution())
         }.onSuccess {
             _state.value = DashState(
                 DashStage.Connected,
-                "Ready. If the helper stops, reconnect on Wi-Fi.",
+                tr("Ready. If the helper stops, reconnect on Wi-Fi.", "Έτοιμο. Αν η υπηρεσία σταματήσει, συνδέσου ξανά με Wi-Fi."),
             )
         }.onFailure { t ->
             helperPrepared = false
             _state.value = DashState(
                 DashStage.Error,
-                t.message ?: "Connected, but dash helper could not be prepared.",
+                t.message ?: tr("Connected, but dash helper could not be prepared.", "Η σύνδεση έγινε, αλλά η υπηρεσία προβολής δεν είναι έτοιμη."),
             )
         }
     }

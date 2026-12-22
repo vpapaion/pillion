@@ -1,5 +1,6 @@
 package app.pillion.android
 
+import app.pillion.core.tr
 import android.app.Notification
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
@@ -26,7 +27,7 @@ class GoogleMapsNavigationListenerService : NotificationListenerService() {
         PhoneCenter.detach(this)
         GoogleMapsNavigationState.clear()
         GoogleMapsNavigationState.updateDebug(
-            GoogleMapsNotificationDebug(note = "Notification listener disconnected"),
+            GoogleMapsNotificationDebug(note = tr("Notification listener disconnected", "Διακόπηκε η πρόσβαση στις ειδοποιήσεις")),
         )
         super.onListenerDisconnected()
     }
@@ -59,7 +60,7 @@ class GoogleMapsNavigationListenerService : NotificationListenerService() {
                 .toList()
         }.getOrElse {
             GoogleMapsNavigationState.updateDebug(
-                GoogleMapsNotificationDebug(note = "Could not read active notifications: ${it.javaClass.simpleName}"),
+                GoogleMapsNotificationDebug(note = tr("Could not read active notifications: ${it.javaClass.simpleName}", "Σφάλμα ανάγνωσης ειδοποιήσεων — ${it.javaClass.simpleName}")),
             )
             emptyList()
         }
@@ -67,7 +68,7 @@ class GoogleMapsNavigationListenerService : NotificationListenerService() {
         if (maps.isEmpty()) {
             GoogleMapsNavigationState.clear()
             GoogleMapsNavigationState.updateDebug(
-                GoogleMapsNotificationDebug(note = "No Google Maps notification seen"),
+                GoogleMapsNotificationDebug(note = tr("No Google Maps notification seen", "Δεν βρέθηκε ειδοποίηση Google Maps")),
             )
             return
         }
@@ -81,7 +82,7 @@ class GoogleMapsNavigationListenerService : NotificationListenerService() {
         }
         GoogleMapsNavigationState.update(parsed)
         GoogleMapsNavigationState.updateDebug(
-            newestDebug ?: GoogleMapsNotificationDebug(note = "Google Maps notification had no readable text"),
+            newestDebug ?: GoogleMapsNotificationDebug(note = tr("Google Maps notification had no readable text", "Δεν βρέθηκε κείμενο στην ειδοποίηση")),
         )
     }
 
@@ -111,8 +112,8 @@ class GoogleMapsNavigationListenerService : NotificationListenerService() {
         ongoing = sbn.isOngoing,
         postTime = sbn.postTime,
         lines = lines.take(8),
-        note = if (lines.isEmpty()) "Google Maps notification seen, but no readable text fields" else
-            "Google Maps notification detected (${if (sbn.isOngoing) "ongoing" else "not ongoing"})",
+        note = if (lines.isEmpty()) tr("Google Maps notification seen, but no readable text fields", "Ειδοποίηση Google Maps χωρίς αναγνώσιμο κείμενο") else
+            if (sbn.isOngoing) tr("Active Google Maps notification", "Ενεργή ειδοποίηση Google Maps") else tr("Google Maps notification", "Ειδοποίηση Google Maps"),
     )
 
     private fun extractLines(notification: Notification): List<String> = buildList {

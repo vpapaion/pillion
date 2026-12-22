@@ -7,16 +7,18 @@ package app.pillion.core
  * or the centre is kept fixed while the opposite edges are cropped.
  */
 enum class MirrorFocus(
-    val label: String,
+    private val english: String, private val greek: String,
     val xPercent: Int,
     val yPercent: Int,
 ) {
-    TOP_LEFT("Top left", 0, 0),
-    TOP_RIGHT("Top right", 100, 0),
-    CENTER("Center", 50, 50),
-    BOTTOM_LEFT("Bottom left", 0, 100),
-    BOTTOM_RIGHT("Bottom right", 100, 100),
+    TOP_LEFT("Top left", "Πάνω αριστερά", 0, 0),
+    TOP_RIGHT("Top right", "Πάνω δεξιά", 100, 0),
+    CENTER("Center", "Κέντρο", 50, 50),
+    BOTTOM_LEFT("Bottom left", "Κάτω αριστερά", 0, 100),
+    BOTTOM_RIGHT("Bottom right", "Κάτω δεξιά", 100, 100),
     ;
+
+    val label get() = tr(english, greek)
 
     fun cropLeft(fullWidth: Int, cropWidth: Int): Int =
         cropStart(fullWidth, cropWidth, xPercent)

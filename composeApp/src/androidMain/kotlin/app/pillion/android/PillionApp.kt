@@ -12,6 +12,10 @@ import com.smartdevicelink.util.DebugTool
 class PillionApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        val prefs = getSharedPreferences("pillion.settings", MODE_PRIVATE)
+        app.pillion.core.Language.initialize(prefs.getBoolean("greek", true)) { greek ->
+            prefs.edit().putBoolean("greek", greek).apply()
+        }
         DebugTool.enableDebugTool()
         installSdlCrashGuard()
     }

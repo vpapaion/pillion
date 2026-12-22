@@ -1,5 +1,6 @@
 package app.pillion.android
 
+import app.pillion.core.tr
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -181,7 +182,7 @@ internal class ScreenOffLiveMap(context: Context) {
         val fix = latestLocation.get()
         if (fix == null || System.currentTimeMillis() - fix.time !in 0L..180_000L) {
             canvas.drawText(
-                if (hasPermission()) "Waiting for GPS fix" else "Allow location for live map",
+                if (hasPermission()) tr("Waiting for GPS fix", "Αναμονή σήματος GPS") else tr("Allow location for live map", "Επίτρεψε την τοποθεσία"),
                 166f, 117f, statusPaint,
             )
             drawAttribution(canvas, width, height)
@@ -448,7 +449,7 @@ internal class ScreenOffLiveMap(context: Context) {
     }
 
     private fun drawAttribution(canvas: Canvas, width: Int, height: Int) {
-        val caption = "\u00a9 OpenStreetMap contributors"
+        val caption = tr("\u00a9 OpenStreetMap contributors", "© Συντελεστές OpenStreetMap")
         val textWidth = attribution.measureText(caption)
         canvas.drawRect(
             width - textWidth - 12f, height - 20f, width.toFloat(), height.toFloat(), attributionBg,

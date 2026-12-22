@@ -1,5 +1,6 @@
 package app.pillion.android.sdl
 
+import app.pillion.core.tr
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -160,7 +161,7 @@ class SdlService : Service() {
             )
         }
         val n = Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("Pillion — connecting to dash")
+            .setContentTitle(tr("Pillion — connecting to dash", "Pillion — σύνδεση με το καντράν"))
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -214,7 +215,7 @@ class SdlService : Service() {
 
             override fun onError(info: String?, e: Exception?) {
                 Logger.d("sdl ERROR: $info ${e?.message ?: ""}")
-                SdlSessionState.state.value = MirrorState.Error(info ?: "SDL error")
+                SdlSessionState.state.value = MirrorState.Error(info ?: tr("SDL error", "Σφάλμα SDL"))
             }
 
             override fun managerShouldUpdateLifecycle(language: Language?, hmiLanguage: Language?): LifecycleConfigurationUpdate? = null
@@ -339,7 +340,7 @@ class SdlService : Service() {
 
                     override fun onError(info: String?) {
                         Logger.d("sdl: ==== NO VIDEO STREAMING ($info) ==== — this dash has no SDL video")
-                        SdlSessionState.state.value = MirrorState.Error("dash has no SDL video")
+                        SdlSessionState.state.value = MirrorState.Error(tr("dash has no SDL video", "Το καντράν δεν υποστηρίζει βίντεο SDL"))
                     }
                 },
                 false,
@@ -375,7 +376,7 @@ class SdlService : Service() {
                 } else {
                     Logger.d("sdl: VideoStreamManager.start() reported failure")
                     videoStarted = false
-                    SdlSessionState.state.value = MirrorState.Error("video stream failed to start")
+                    SdlSessionState.state.value = MirrorState.Error(tr("video stream failed to start", "Αποτυχία εκκίνησης βίντεο"))
                 }
             }
         } catch (t: Throwable) {

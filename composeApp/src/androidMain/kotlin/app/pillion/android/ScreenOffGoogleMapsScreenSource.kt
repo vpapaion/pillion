@@ -1,5 +1,6 @@
 package app.pillion.android
 
+import app.pillion.core.tr
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -148,7 +149,7 @@ class ScreenOffGoogleMapsScreenSource(
     private fun fallbackFrame(): ByteArray {
         canvas.drawColor(Color.rgb(7, 10, 14))
         canvas.drawText("PILLION", 12f, 20f, labelPaint)
-        canvas.drawText("Recovering — hold on", 12f, 44f, titlePaint)
+        canvas.drawText(tr("Recovering — hold on", "Επαναφορά προβολής…"), 12f, 44f, titlePaint)
         return ByteArrayOutputStream().use { out ->
             bitmap.compress(Bitmap.CompressFormat.JPEG, 60, out)
             out.toByteArray()
@@ -218,7 +219,7 @@ class ScreenOffGoogleMapsScreenSource(
                 "${it.next?.beginIndex}|${it.metersToNext.toInt() / 10}|${it.remainingMeters.toInt() / 50}"
             } + "|" + status.route.points.size
             else -> status.toString()
-        } + "|mapRevision=${liveMap.revision()}"
+        } + "|greek=${app.pillion.core.Language.greek}|mapRevision=${liveMap.revision()}"
         val cached = cachedScreenOffFrame
         if (cached != null && signature == lastDirectionSignature) return cached
 
@@ -233,24 +234,24 @@ class ScreenOffGoogleMapsScreenSource(
                     renderer.drawPanel(
                         canvas, WIDTH, HEIGHT,
                         GoogleMapsDirection(text, NavFormat.distance(g.metersToNext), next.maneuver),
-                        "PILLION NAV",
+                        tr("PILLION NAV", "ΠΛΟΗΓΗΣΗ"),
                     )
                     drawTripStrip(g.remainingMeters, g.remainingSeconds)
                 } else {
-                    navMessage("PILLION NAV", "Route ready", status.route.destinationName)
+                    navMessage(tr("PILLION NAV", "ΠΛΟΗΓΗΣΗ"), tr("Route ready", "Διαδρομή έτοιμη"), status.route.destinationName)
                 }
             }
             is RouteNavigationState.Status.Calculating ->
-                navMessage("PILLION NAV", "Calculating route…", status.destinationName)
+                navMessage(tr("PILLION NAV", "ΠΛΟΗΓΗΣΗ"), tr("Calculating route…", "Υπολογισμός διαδρομής…"), status.destinationName)
             is RouteNavigationState.Status.Failed ->
-                navMessage("PILLION NAV", "No route yet", status.message)
+                navMessage(tr("PILLION NAV", "ΠΛΟΗΓΗΣΗ"), tr("No route yet", "Χωρίς διαδρομή"), status.message)
             is RouteNavigationState.Status.Arrived ->
-                navMessage("PILLION NAV", "Arrived", status.destinationName)
+                navMessage(tr("PILLION NAV", "ΠΛΟΗΓΗΣΗ"), tr("Arrived", "Άφιξη"), status.destinationName)
             RouteNavigationState.Status.Idle -> Unit
         }
         if (!hasLiveMap && status !is RouteNavigationState.Status.Active) {
             detailPaint.textSize = 11f
-            canvas.drawText("Waiting for GPS…", 172f, 140f, detailPaint)
+            canvas.drawText(tr("Waiting for GPS…", "Αναμονή GPS…"), 172f, 140f, detailPaint)
         }
 
         val encoded = ByteArrayOutputStream().use { out ->
@@ -291,7 +292,7 @@ class ScreenOffGoogleMapsScreenSource(
         val signature = (
             direction?.let { "${it.maneuver}|${it.distance}|${it.instruction}" }
                 ?: "${debug.seen}|${debug.ongoing}|${debug.note}|$debugText"
-            ) + "|paused=$paused|mapRevision=${liveMap.revision()}"
+            ) + "|paused=$paused|greek=${app.pillion.core.Language.greek}|mapRevision=${liveMap.revision()}"
         val cached = cachedScreenOffFrame
         if (cached != null && signature == lastDirectionSignature && paused == cachedPaused) return cached
 
@@ -304,32 +305,32 @@ class ScreenOffGoogleMapsScreenSource(
 
         // Paused gets the literal, actionable message up top — clear of the arrow/distance below —
         // instead of a status footer that would collide with them.
-        val label = if (paused) "MAP CAPTURE PAUSED — REOPEN PILLION" else "PILLION • SCREEN OFF"
+        val label = if (paused) tr("MAP CAPTURE PAUSED — REOPEN PILLION", "ΠΑΥΣΗ ΠΡΟΒΟΛΗΣ — ΑΝΟΙΞΕ ΤΟ PILLION") else tr("PILLION • SCREEN OFF", "PILLION • ΚΛΕΙΣΤΗ ΟΘΟΝΗ")
         canvas.drawText(label, 12f, 14f, if (paused) pausedLabelPaint else labelPaint)
 
         if (!panelDrawn && hasLiveMap) {
             // Navigation notification missing: keep the live map unobstructed on the right.
             canvas.drawRect(0f, 20f, 162f, 218f, missingDirectionPanelPaint)
             titlePaint.textSize = 15f
-            canvas.drawText("LIVE GPS MAP", 9f, 52f, titlePaint)
+            canvas.drawText(tr("LIVE GPS MAP", "ΧΑΡΤΗΣ GPS"), 9f, 52f, titlePaint)
             detailPaint.textSize = 12f
-            canvas.drawText("No turn data", 9f, 82f, detailPaint)
-            canvas.drawText("from Google Maps", 9f, 100f, detailPaint)
-            canvas.drawText("Location updates", 9f, 151f, detailPaint)
-            canvas.drawText("continue via BT", 9f, 169f, detailPaint)
+            canvas.drawText(tr("No turn data", "Χωρίς οδηγίες"), 9f, 82f, detailPaint)
+            canvas.drawText(tr("from Google Maps", "από Google Maps"), 9f, 100f, detailPaint)
+            canvas.drawText(tr("Location updates", "Στίγμα GPS"), 9f, 151f, detailPaint)
+            canvas.drawText(tr("continue via BT", "μέσω Bluetooth"), 9f, 169f, detailPaint)
         } else if (!panelDrawn) {
             val left = 16f
             val wrapWidth = WIDTH - left * 2
             titlePaint.textSize = 17f
             canvas.drawText(
-                if (debug.seen) "Maps notification detected" else "Waiting for Google Maps",
+                if (debug.seen) tr("Maps notification detected", "Ειδοποίηση Google Maps") else tr("Waiting for Google Maps", "Αναμονή Google Maps"),
                 left, 48f, titlePaint,
             )
             detailPaint.textSize = 11f
             drawWrapped(debug.note, left, 72f, wrapWidth, 2, detailPaint, 16f)
             if (debug.lines.isNotEmpty()) {
                 labelPaint.textSize = 10f
-                canvas.drawText("RAW MAPS TEXT:", left, 110f, labelPaint)
+                canvas.drawText(tr("RAW MAPS TEXT:", "ΚΕΙΜΕΝΟ ΧΑΡΤΗ"), left, 110f, labelPaint)
                 detailPaint.textSize = 10f
                 var y = 126f
                 debug.lines.take(3).forEach { line ->
@@ -338,8 +339,8 @@ class ScreenOffGoogleMapsScreenSource(
                 }
             } else {
                 detailPaint.textSize = 11f
-                canvas.drawText("Check Notification access for Pillion Zoom.", left, 132f, detailPaint)
-                canvas.drawText("Then start an active route in Google Maps.", left, 150f, detailPaint)
+                canvas.drawText(tr("Check Notification access for Pillion Zoom.", "Έλεγξε την πρόσβαση του Pillion στις ειδοποιήσεις."), left, 132f, detailPaint)
+                canvas.drawText(tr("Then start an active route in Google Maps.", "Ξεκίνησε διαδρομή στο Google Maps."), left, 150f, detailPaint)
             }
         }
 
