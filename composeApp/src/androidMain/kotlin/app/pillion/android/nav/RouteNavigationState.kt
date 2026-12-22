@@ -1,5 +1,6 @@
 package app.pillion.android.nav
 
+import app.pillion.core.tr
 import android.content.Context
 import android.location.Location
 import android.os.SystemClock
@@ -148,7 +149,7 @@ object RouteNavigationState {
                 DiagnosticLog.w(TAG, "route ($reason) failed", e)
                 // Keep guiding on the old route if we had one; otherwise surface the error.
                 if (destination == dest && tracker == null) {
-                    setStatus(Status.Failed(name, e.message ?: "Routing failed"))
+                    setStatus(Status.Failed(name, e.message ?: tr("Routing failed", "Αποτυχία υπολογισμού διαδρομής")))
                 }
             } finally {
                 requesting.set(false)

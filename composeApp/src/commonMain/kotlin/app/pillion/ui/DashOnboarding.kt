@@ -1,5 +1,6 @@
 package app.pillion.ui
 
+import app.pillion.core.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -81,62 +82,55 @@ internal fun DashOnboarding(
         when (step) {
             0 -> Page(
                 hero = { IconHero(Icons.Filled.TwoWheeler) },
-                title = "Your nav, on the dash",
-                subtitle = "Use Google Maps with the phone " +
-                    "screen off. Pairing gives Pillion powerful Android shell access. Use a trusted network.",
+                title = tr("Your nav, on the dash", "Πλοήγηση στο καντράν"),
+                subtitle = tr("Use Google Maps with the phone screen off. Pairing gives Pillion powerful Android shell access. Use a trusted network.", "Χρησιμοποίησε το Google Maps με σβηστή οθόνη. Η σύζευξη δίνει στο Pillion εκτεταμένη πρόσβαση στο κέλυφος του Android. Χρησιμοποίησε έμπιστο δίκτυο."),
                 step = 0,
-                primary = "Get started" to { step = 1 },
-                secondary = "Maybe later" to onOptOut,
+                primary = tr("Get started", "Έναρξη") to { step = 1 },
+                secondary = tr("Maybe later", "Ίσως αργότερα") to onOptOut,
             )
             1 -> Page(
                 hero = { ScreenshotHero(Res.drawable.dash_step_toggle) },
-                title = "Turn on Wireless debugging",
-                subtitle = "In Settings → System → Developer options, switch on Wireless debugging. " +
-                    "Pillion will keep a notification open so you can enter the pairing code without " +
-                    "leaving Settings.",
+                title = tr("Turn on Wireless debugging", "Ενεργοποίηση ασύρματου εντοπισμού σφαλμάτων"),
+                subtitle = tr("In Settings → System → Developer options, switch on Wireless debugging. Pillion will keep a notification open so you can enter the pairing code without leaving Settings.", "Στις Ρυθμίσεις → Σύστημα → Επιλογές προγραμματιστή, ενεργοποίησε τον ασύρματο εντοπισμό σφαλμάτων. Πληκτρολόγησε τον κωδικό σύζευξης στην ειδοποίηση του Pillion χωρίς να φύγεις από τις Ρυθμίσεις."),
                 step = 1,
-                primary = "Open settings" to {
+                primary = tr("Open settings", "Άνοιγμα ρυθμίσεων") to {
                     dash.startPairingAssistant()
                     dash.openWirelessDebuggingSettings()
                     step = 2
                 },
-                secondary = "Back" to { step = 0 },
+                secondary = tr("Back", "Πίσω") to { step = 0 },
             )
             2 -> Page(
                 hero = { ScreenshotHero(Res.drawable.dash_step_dialog) },
-                title = "Pair with the code",
-                subtitle = "In Wireless debugging, tap \"Pair device with pairing code\" and keep that " +
-                    "dialog open. Pull down notifications, tap Pillion's \"Enter code\", and type only " +
-                    "the 6-digit code. If Pillion asks for the port too, type both like \"35465 854874\".",
+                title = tr("Pair with the code", "Σύζευξη με κωδικό"),
+                subtitle = tr("In Wireless debugging, tap \"Pair device with pairing code\" and keep that dialog open. Pull down notifications, tap Pillion's \"Enter code\", and type only the 6-digit code. If Pillion asks for the port too, type both like \"35465 854874\".", "Πάτησε «Σύζευξη συσκευής με κωδικό σύζευξης» και άφησε το παράθυρο ανοιχτό. Κατέβασε τις ειδοποιήσεις, πάτησε «Εισαγωγή κωδικού» στο Pillion και γράψε τα 6 ψηφία. Αν ζητηθεί και η θύρα, γράψε π.χ. «35465 854874»."),
                 step = 2,
-                primary = (if (state.stage == DashStage.Connected) "Next" else "Pair") to {
+                primary = (if (state.stage == DashStage.Connected) tr("Next", "Επόμενο") else tr("Pair", "Σύζευξη")) to {
                     if (state.stage == DashStage.Connected) step = 3
                     else dash.pair(code.trim())
                 },
-                secondary = "Open settings again" to {
+                secondary = tr("Open settings again", "Άνοιγμα ρυθμίσεων ξανά") to {
                     dash.startPairingAssistant()
                     dash.openWirelessDebuggingSettings()
                 },
             ) {
                 Spacer(Modifier.height(20.dp))
                 OutlinedTextField(
-                    code, { code = it }, label = { Text("Code, or port and code") }, singleLine = true,
+                    code, { code = it }, label = { Text(tr("Code, or port and code", "Κωδικός ή θύρα και κωδικός")) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 PairProgress(state.stage, state.message)
                 if (state.stage == DashStage.Idle || state.stage == DashStage.Error) {
-                    TextButton(onClick = { dash.connect() }) { Text("Already paired? Reconnect") }
+                    TextButton(onClick = { dash.connect() }) { Text(tr("Already paired? Reconnect", "Έχεις ήδη κάνει σύζευξη; Επανασύνδεση")) }
                 }
             }
             else -> Page(
                 hero = { IconHero(Icons.Filled.CheckCircle) },
-                title = "You're all set",
-                subtitle = "Start Pillion, open Google Maps and begin navigation. Lock the phone " +
-                    "to move Maps to the dash. Unlock to return Maps to the phone. If the helper " +
-                    "stops, reconnect on Wi-Fi. Disable this mode to use the standalone route.",
+                title = tr("You're all set", "Όλα έτοιμα"),
+                subtitle = tr("Start Pillion, open Google Maps and begin navigation. Lock the phone to move Maps to the dash. Unlock to return Maps to the phone. If the helper stops, reconnect on Wi-Fi. Disable this mode to use the standalone route.", "Ξεκίνησε την προβολή στο Pillion και την πλοήγηση στο Google Maps. Κλείδωσε το κινητό για να μεταφερθεί ο χάρτης στο καντράν. Ξεκλείδωσέ το για να επιστρέψει. Αν σταματήσει η βοηθητική υπηρεσία, συνδέσου ξανά με Wi-Fi. Για αυτόνομη πλοήγηση απενεργοποίησε αυτή τη λειτουργία."),
                 step = 3,
-                primary = "Done" to onFinish,
+                primary = tr("Done", "Τέλος") to onFinish,
             )
         }
         IconButton(
@@ -145,7 +139,7 @@ internal fun DashOnboarding(
         ) {
             Icon(
                 Icons.Filled.Close,
-                contentDescription = "Close setup",
+                contentDescription = tr("Close setup", "Κλείσιμο ρυθμίσεων"),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -244,9 +238,9 @@ private fun PageDots(current: Int, total: Int) {
 @Composable
 private fun PairProgress(stage: DashStage, message: String?) {
     val (text, color) = when (stage) {
-        DashStage.Pairing, DashStage.Connecting -> "Pairing…" to MaterialTheme.colorScheme.onSurfaceVariant
-        DashStage.Connected -> "✅ Connected" to MaterialTheme.colorScheme.primary
-        DashStage.Error -> "⚠ ${message ?: "Pairing failed — check the code and try again"}" to MaterialTheme.colorScheme.error
+        DashStage.Pairing, DashStage.Connecting -> tr("Pairing…", "Σύζευξη…") to MaterialTheme.colorScheme.onSurfaceVariant
+        DashStage.Connected -> tr("✅ Connected", "✅ Συνδέθηκε") to MaterialTheme.colorScheme.primary
+        DashStage.Error -> "⚠ ${message ?: tr("Pairing failed — check the code and try again", "Η σύζευξη απέτυχε. Έλεγξε τον κωδικό και δοκίμασε ξανά.")}" to MaterialTheme.colorScheme.error
         else -> return
     }
     Spacer(Modifier.height(12.dp))

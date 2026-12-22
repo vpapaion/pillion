@@ -1,5 +1,6 @@
 package app.pillion.ui
 
+import app.pillion.core.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -108,16 +109,19 @@ internal fun SettingsScreen(
             IconButton(onClick = onBack) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = tr("Back", "Πίσω"),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
             Spacer(Modifier.width(4.dp))
-            Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(tr("Settings", "Ρυθμίσεις"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         }
 
+        SectionHeader(tr("Language", "Γλώσσα"))
+        LanguagePicker()
+        Spacer(Modifier.height(16.dp))
         if (update != null) {
-            SectionHeader("Updates")
+            SectionHeader(tr("Updates", "Ενημερώσεις"))
             SettingsGroup {
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -126,7 +130,7 @@ internal fun SettingsScreen(
                     Column(Modifier.weight(1f)) {
                         Text(update.version, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
-                            "A new version is available",
+                            tr("A new version is available", "Διαθέσιμη νέα έκδοση"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -139,7 +143,7 @@ internal fun SettingsScreen(
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     ) {
-                        Text("Get", fontWeight = FontWeight.SemiBold)
+                        Text(tr("Get", "Λήψη"), fontWeight = FontWeight.SemiBold)
                     }
                 }
                 if (update.notes.isNotBlank()) {
@@ -155,12 +159,12 @@ internal fun SettingsScreen(
             Spacer(Modifier.height(24.dp))
         }
 
-        SectionHeader("Appearance")
+        SectionHeader(tr("Appearance", "Εμφάνιση"))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             val options = listOf(
-                ThemeMode.SYSTEM to "System",
-                ThemeMode.LIGHT to "Light",
-                ThemeMode.DARK to "Dark",
+                ThemeMode.SYSTEM to tr("System", "Σύστημα"),
+                ThemeMode.LIGHT to tr("Light", "Φωτεινό"),
+                ThemeMode.DARK to tr("Dark", "Σκούρο"),
             )
             options.forEachIndexed { index, (mode, label) ->
                 SegmentedButton(
@@ -174,22 +178,22 @@ internal fun SettingsScreen(
         }
 
         Spacer(Modifier.height(24.dp))
-        SectionHeader("Motorcycle")
+        SectionHeader(tr("Motorcycle", "Μοτοσικλέτα"))
         SettingsGroup {
             Row(
                 Modifier.fillMaxWidth().clickable(onClick = onChangeBike).padding(vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(bikeName.ifEmpty { "Not selected" }, style = MaterialTheme.typography.bodyLarge)
+                    Text(bikeName.ifEmpty { tr("Not selected", "Χωρίς επιλογή") }, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "Tap to switch head unit",
+                        tr("Tap to switch head unit", "Πάτησε για αλλαγή συστήματος"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
-                    "Change",
+                    tr("Change", "Αλλαγή"),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
@@ -198,14 +202,14 @@ internal fun SettingsScreen(
         }
 
         Spacer(Modifier.height(24.dp))
-        SectionHeader("Mirroring")
+        SectionHeader(tr("Mirroring", "Προβολή οθόνης"))
         SettingsGroup {
-            SettingSlider("Image quality", "$quality", quality.toFloat(), 10f, 80f) { onQuality(it.roundToInt()) }
+            SettingSlider(tr("Image quality", "Ποιότητα εικόνας"), "$quality", quality.toFloat(), 10f, 80f) { onQuality(it.roundToInt()) }
             GroupDivider()
-            SettingSlider("Max frame rate", "$maxFps fps", maxFps.toFloat(), 5f, 30f) { onMaxFps(it.roundToInt()) }
+            SettingSlider(tr("Max frame rate", "Μέγιστος ρυθμός καρέ"), tr("$maxFps fps", "$maxFps καρέ/δ."), maxFps.toFloat(), 5f, 30f) { onMaxFps(it.roundToInt()) }
             GroupDivider()
             SettingSlider(
-                label = "Dashboard zoom",
+                label = tr("Dashboard zoom", "Μεγέθυνση στο καντράν"),
                 value = "$mirrorZoomPercent%",
                 current = mirrorZoomPercent.toFloat(),
                 min = MirrorZoom.MIN_PERCENT.toFloat(),
@@ -219,11 +223,7 @@ internal fun SettingsScreen(
             MirrorFocusSelector(mirrorFocus, onMirrorFocus)
         }
         Text(
-            "Higher quality looks sharper but makes the picture less smooth (about 15–25 fps at 40% " +
-                "on a fast phone). The cap keeps the frame rate down to save battery and reduce heat. " +
-                "Zoom enlarges maps and text by cropping the outer edges. Visible area chooses which " +
-                "part of the app remains on the Tracer 7 display: a corner or the centre. 100% shows " +
-                "the complete phone image, while 160–180% gives a much larger close-up.",
+            tr("Higher quality looks sharper but makes the picture less smooth (about 15–25 fps at 40% on a fast phone). The cap keeps the frame rate down to save battery and reduce heat. Zoom enlarges maps and text by cropping the outer edges. Visible area chooses which part of the app remains on the Tracer 7 display: a corner or the centre. 100% shows the complete phone image, while 160–180% gives a much larger close-up.", "Η υψηλότερη ποιότητα δίνει πιο καθαρή εικόνα με λιγότερο ομαλή κίνηση. Στο 40% ένα γρήγορο κινητό δίνει περίπου 15–25 καρέ/δ. Το όριο μειώνει την κατανάλωση και τη θερμότητα. Η μεγέθυνση κόβει τα άκρα της εικόνας. Στην «Ορατή περιοχή» επίλεξε γωνία ή κέντρο. Στο 100% βλέπεις ολόκληρη την οθόνη, ενώ στο 160–180% οι ενδείξεις φαίνονται πολύ μεγαλύτερες."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 6.dp, top = 8.dp, end = 6.dp),
@@ -231,7 +231,7 @@ internal fun SettingsScreen(
 
         if (googleMapsOverlaySupported) {
             Spacer(Modifier.height(24.dp))
-            SectionHeader("Google Maps directions")
+            SectionHeader(tr("Google Maps directions", "Οδηγίες Google Maps"))
             SettingsGroup {
                 GoogleMapsOverlaySetting(
                     enabled = googleMapsOverlayEnabled,
@@ -245,39 +245,29 @@ internal fun SettingsScreen(
                 )
             }
             Text(
-                "When Google Maps has active turn-by-turn navigation, Pillion adds a large manoeuvre " +
-                    "arrow, distance and instruction on the left of the Tracer display. Notification " +
-                    "access reads the current Google Maps instruction locally. With screen-off " +
-                    "mode enabled, Pillion draws a GPS-positioned OpenStreetMap location map and " +
-                    "optional turn hints over Bluetooth even while the display is locked, without " +
-                    "ADB pairing or Wireless Debugging. Grant precise location when starting. " +
-                    "Map tiles require mobile data and reveal the approximate viewed area to " +
-                    "OpenStreetMap; only on-screen tiles are requested and locally cached. " +
-                    "This is NOT the Google Maps route line or a replacement for StreetCross " +
-                    "turn-by-turn navigation. Without GPS permission, the older turn card remains.",
+                tr("When Google Maps has active turn-by-turn navigation, Pillion adds a large manoeuvre arrow, distance and instruction on the left of the Tracer display. Notification access reads the current Google Maps instruction locally. With screen-off mode enabled, Pillion draws a GPS-positioned OpenStreetMap location map and optional turn hints over Bluetooth even while the display is locked, without ADB pairing or Wireless Debugging. Grant precise location when starting. Map tiles require mobile data and reveal the approximate viewed area to OpenStreetMap; only on-screen tiles are requested and locally cached. This is NOT the Google Maps route line or a replacement for StreetCross turn-by-turn navigation. Without GPS permission, the older turn card remains.", "Κατά την πλοήγηση το Pillion δείχνει αριστερά ένα μεγάλο βέλος, την απόσταση και την οδηγία που διαβάζει τοπικά από τις ειδοποιήσεις του Google Maps. Με κλειστή οθόνη μπορεί να μεταδίδει μέσω Bluetooth τον χάρτη OpenStreetMap με τη θέση GPS και προαιρετικές οδηγίες, χωρίς ADB ή ασύρματο εντοπισμό σφαλμάτων. Επίτρεψε την ακριβή τοποθεσία κατά την έναρξη. Τα ορατά τμήματα του χάρτη απαιτούν δεδομένα, αποθηκεύονται προσωρινά και αποκαλύπτουν στο OpenStreetMap την περιοχή που βλέπεις. Η λειτουργία δεν εμφανίζει τη γραμμή διαδρομής του Google Maps ούτε υποκαθιστά το StreetCross. Χωρίς άδεια GPS εμφανίζεται μόνο η κάρτα οδηγιών."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 6.dp, top = 8.dp, end = 6.dp),
             )
 
             Spacer(Modifier.height(24.dp))
-            SectionHeader("Diagnostics")
+            SectionHeader(tr("Diagnostics", "Διαγνωστικά"))
             SettingsGroup {
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Export diagnostic log", style = MaterialTheme.typography.bodyLarge)
+                        Text(tr("Export diagnostic log", "Εξαγωγή αρχείου καταγραφής"), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "Share a log of this app's activity — useful for a bug report from the bike, " +
-                                "no computer needed.",
+                            tr("Share a log of this app's activity — useful for a bug report from the bike, no computer needed.", "Κοινοποίησε την καταγραφή λειτουργίας για αναφορά προβλήματος χωρίς υπολογιστή."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     OutlinedButton(onClick = onExportDiagnosticLog, shape = RoundedCornerShape(12.dp)) {
-                        Text("Share")
+                        Text(tr("Share", "Κοινοποίηση"))
                     }
                 }
             }
@@ -285,7 +275,7 @@ internal fun SettingsScreen(
 
         if (dashSupported) {
             Spacer(Modifier.height(24.dp))
-            SectionHeader("Dedicated dash display (experimental)")
+            SectionHeader(tr("Dedicated dash display (experimental)", "Ανεξάρτητη οθόνη καντράν (πειραματική)"))
             SettingsGroup {
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -293,31 +283,30 @@ internal fun SettingsScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (dashEnabled) "On" else "Off",
+                            if (dashEnabled) tr("On", "Ενεργή") else tr("Off", "Ανενεργή"),
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            "Google Maps when locked. Overrides the standalone map.",
+                            tr("Google Maps when locked. Overrides the standalone map.", "Google Maps με κλειδωμένο κινητό αντί του αυτόνομου χάρτη."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     if (dashEnabled) {
-                        OutlinedButton(onClick = onDisableDash, shape = RoundedCornerShape(12.dp)) { Text("Disable") }
+                        OutlinedButton(onClick = onDisableDash, shape = RoundedCornerShape(12.dp)) { Text(tr("Disable", "Απενεργοποίηση")) }
                     } else {
-                        Button(onClick = onSetUpDash, shape = RoundedCornerShape(12.dp)) { Text("Set up") }
+                        Button(onClick = onSetUpDash, shape = RoundedCornerShape(12.dp)) { Text(tr("Set up", "Ρύθμιση")) }
                     }
                 }
                 if (dashEnabled) {
                     GroupDivider()
-                    LinkRow("Re-run setup (after a restart)") { onSetUpDash() }
+                    LinkRow(tr("Re-run setup (after a restart)", "Νέα ρύθμιση μετά από επανεκκίνηση")) { onSetUpDash() }
                 }
                 GroupDivider()
                 DashResolutionSelector(dashResolution, onDashResolution)
             }
             Text(
-                "Requires Wireless debugging for setup and helper restarts. Set up on trusted Wi-Fi. " +
-                    "Start, open Maps, then lock. Disable to return to regular mirroring and GPS.",
+                tr("Requires Wireless debugging for setup and helper restarts. Set up on trusted Wi-Fi. Start, open Maps, then lock. Disable to return to regular mirroring and GPS.", "Για τη ρύθμιση και την επανεκκίνηση της υπηρεσίας χρειάζεται ασύρματος εντοπισμός σφαλμάτων σε έμπιστο Wi-Fi. Ξεκίνησε την προβολή, άνοιξε το Google Maps και κλείδωσε το κινητό. Απενεργοποίησε τη λειτουργία για επιστροφή στην προβολή οθόνης και το GPS."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 6.dp, top = 8.dp, end = 6.dp),
@@ -325,15 +314,15 @@ internal fun SettingsScreen(
         }
 
         Spacer(Modifier.height(24.dp))
-        SectionHeader("About")
+        SectionHeader(tr("About", "Πληροφορίες"))
         SettingsGroup {
             AppRow()
             GroupDivider()
-            LinkRow("Source code") { uriHandler.openUri(REPO_URL) }
+            LinkRow(tr("Source code", "Πηγαίος κώδικας")) { uriHandler.openUri(REPO_URL) }
             GroupDivider()
-            LinkRow("Report an issue") { uriHandler.openUri("$REPO_URL/issues") }
+            LinkRow(tr("Report an issue", "Αναφορά προβλήματος")) { uriHandler.openUri("$REPO_URL/issues") }
             GroupDivider()
-            LinkRow("Changelog") { uriHandler.openUri("$REPO_URL/blob/main/CHANGELOG.md") }
+            LinkRow(tr("Changelog", "Ιστορικό αλλαγών")) { uriHandler.openUri("$REPO_URL/blob/main/CHANGELOG.md") }
         }
 
         Spacer(Modifier.height(28.dp))
@@ -404,9 +393,9 @@ private fun MirrorFocusSelector(
     onSelect: (MirrorFocus) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Text("Visible area", style = MaterialTheme.typography.bodyMedium)
+        Text(tr("Visible area", "Ορατή περιοχή"), style = MaterialTheme.typography.bodyMedium)
         Text(
-            "Choose the part of the app kept in view when zoom crops the image.",
+            tr("Choose the part of the app kept in view when zoom crops the image.", "Επίλεξε ποιο τμήμα της εικόνας θα παραμένει ορατό κατά τη μεγέθυνση."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
@@ -441,11 +430,11 @@ private fun MirrorFocusButton(
     modifier: Modifier = Modifier,
 ) {
     val label = when (option) {
-        MirrorFocus.TOP_LEFT -> "↖ Top left"
-        MirrorFocus.TOP_RIGHT -> "Top right ↗"
-        MirrorFocus.CENTER -> "Center"
-        MirrorFocus.BOTTOM_LEFT -> "↙ Bottom left"
-        MirrorFocus.BOTTOM_RIGHT -> "Bottom right ↘"
+        MirrorFocus.TOP_LEFT -> tr("↖ Top left", "↖ Πάνω αριστερά")
+        MirrorFocus.TOP_RIGHT -> tr("Top right ↗", "Πάνω δεξιά ↗")
+        MirrorFocus.CENTER -> tr("Center", "Κέντρο")
+        MirrorFocus.BOTTOM_LEFT -> tr("↙ Bottom left", "↙ Κάτω αριστερά")
+        MirrorFocus.BOTTOM_RIGHT -> tr("Bottom right ↘", "Κάτω δεξιά ↘")
     }
     if (option == selected) {
         Button(onClick = { onSelect(option) }, modifier = modifier, shape = RoundedCornerShape(12.dp)) {
@@ -469,9 +458,9 @@ private fun GoogleMapsOverlaySetting(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Large turn panel", style = MaterialTheme.typography.bodyLarge)
+            Text(tr("Large turn panel", "Μεγάλη κάρτα στροφής"), style = MaterialTheme.typography.bodyLarge)
             Text(
-                if (enabled) "Enabled for active Google Maps navigation" else "Off",
+                if (enabled) tr("Enabled for active Google Maps navigation", "Κατά την πλοήγηση με Google Maps") else tr("Off", "Ανενεργή"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -485,15 +474,15 @@ private fun GoogleMapsOverlaySetting(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Notification access", style = MaterialTheme.typography.bodyMedium)
+                Text(tr("Notification access", "Πρόσβαση στις ειδοποιήσεις"), style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "Allow Pillion, then return here.",
+                    tr("Allow Pillion, then return here.", "Επίτρεψε την πρόσβαση στο Pillion και επέστρεψε εδώ."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             OutlinedButton(onClick = onOpenNotificationAccess, shape = RoundedCornerShape(12.dp)) {
-                Text("Open")
+                Text(tr("Open", "Άνοιγμα"))
             }
         }
     }
@@ -510,9 +499,9 @@ private fun ScreenOffDirectionsSetting(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Live GPS map with screen off", style = MaterialTheme.typography.bodyLarge)
+            Text(tr("Live GPS map with screen off", "Ζωντανός χάρτης GPS με κλειστή οθόνη"), style = MaterialTheme.typography.bodyLarge)
             Text(
-                if (enabled) "OSM map + Google Maps turn hints via Bluetooth" else "Off",
+                if (enabled) tr("OSM map + Google Maps turn hints via Bluetooth", "Χάρτης OSM και οδηγίες Google Maps μέσω Bluetooth") else tr("Off", "Ανενεργή"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -533,7 +522,7 @@ private fun DashResolutionSelector(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Map layout size", style = MaterialTheme.typography.bodyLarge)
+            Text(tr("Map layout size", "Ανάλυση χάρτη"), style = MaterialTheme.typography.bodyLarge)
             Text(
                 "${selected.label} - ${resolutionDetail(selected)}",
                 style = MaterialTheme.typography.bodySmall,
@@ -541,7 +530,7 @@ private fun DashResolutionSelector(
             )
         }
         Text(
-            "Change",
+            tr("Change", "Αλλαγή"),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary,
@@ -551,12 +540,11 @@ private fun DashResolutionSelector(
     if (choosing) {
         AlertDialog(
             onDismissRequest = { choosing = false },
-            title = { Text("Map layout size") },
+            title = { Text(tr("Map layout size", "Ανάλυση χάρτη")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        "Controls how much of the map fits on the dash. The dash always receives a " +
-                            "480 × 240 image — a larger layout just shows more at once.",
+                        tr("Controls how much of the map fits on the dash. The dash always receives a 480 × 240 image — a larger layout just shows more at once.", "Καθορίζει πόση περιοχή φαίνεται στο καντράν. Η εικόνα εξόδου είναι πάντα 480 × 240. Η μεγαλύτερη ανάλυση επιτρέπει να φαίνονται περισσότερα στοιχεία."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 8.dp),
@@ -578,7 +566,7 @@ private fun DashResolutionSelector(
             },
             confirmButton = {
                 TextButton(onClick = { choosing = false }) {
-                    Text("Cancel")
+                    Text(tr("Cancel", "Ακύρωση"))
                 }
             },
         )
@@ -623,10 +611,10 @@ private fun resolutionDetail(option: DashResolution): String {
     val tenths = option.width * 10 / DashResolution.Native.width
     val scale = if (tenths % 10 == 0) "${tenths / 10}x" else "${tenths / 10}.${tenths % 10}x"
     return when (option) {
-        DashResolution.Native -> "Matches the dash panel"
-        DashResolution.Balanced -> "Recommended"
-        DashResolution.R1920 -> "Most detail · heaviest on battery"
-        else -> "$scale · more detail"
+        DashResolution.Native -> tr("Matches the dash panel", "Φυσική ανάλυση καντράν")
+        DashResolution.Balanced -> tr("Recommended", "Προτεινόμενη")
+        DashResolution.R1920 -> tr("Most detail · heaviest on battery", "Μέγιστη λεπτομέρεια και κατανάλωση")
+        else -> tr("$scale · more detail", "$scale · περισσότερη λεπτομέρεια")
     }
 }
 
@@ -645,7 +633,7 @@ private fun AppRow() {
         Column {
             Text("Pillion", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                "Version ${AppInfo.VERSION}",
+                tr("Version ${AppInfo.VERSION}", "Έκδοση ${AppInfo.VERSION}"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -677,14 +665,14 @@ private fun MadeByCredit(onClick: () -> Unit) {
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Made with ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tr("Made with ", "Δημιουργήθηκε με "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Icon(
             Icons.Filled.Favorite,
             contentDescription = null,
             tint = Color(0xFFFF5C8A),
             modifier = Modifier.size(13.dp),
         )
-        Text(" by ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tr(" by ", " από "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             "@alexandrevega",
             style = MaterialTheme.typography.bodySmall,
@@ -702,7 +690,7 @@ private fun ForkCredit(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "Tracer 7 / Pillion Zoom fork by ",
+            tr("Tracer 7 / Pillion Zoom fork by ", "Έκδοση Tracer 7 / Pillion Zoom από "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

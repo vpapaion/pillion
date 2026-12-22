@@ -1,5 +1,6 @@
 package app.pillion.android
 
+import app.pillion.core.tr
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -69,7 +70,7 @@ object AdbPairingCoordinator {
         val appContext = context.applicationContext
         if (discoveryListener == null) _state.value = AdbPairingState()
         ensureChannel(appContext)
-        postPairingNotification(appContext, "Open the pairing-code dialog, then enter its code here.")
+        postPairingNotification(appContext, tr("Open the pairing-code dialog, then enter its code here.", "Άνοιξε το παράθυρο σύζευξης και γράψε εδώ τον κωδικό."))
         startDiscovery(appContext)
     }
 
@@ -89,7 +90,7 @@ object AdbPairingCoordinator {
 
     fun connect(context: Context) {
         val appContext = context.applicationContext
-        _state.value = _state.value.copy(stage = DashStage.Connecting, message = "Connecting to Wireless debugging...")
+        _state.value = _state.value.copy(stage = DashStage.Connecting, message = tr("Connecting to Wireless debugging...", "Σύνδεση για ασύρματο εντοπισμό σφαλμάτων…"))
         scope.launch {
             runCatching {
                 val adb = PillionAdb.getInstance(appContext)
@@ -98,13 +99,13 @@ object AdbPairingCoordinator {
                 .onSuccess { connected ->
                     _state.value = _state.value.copy(
                         stage = if (connected) DashStage.Connected else DashStage.Error,
-                        message = if (connected) "Connected as shell." else "Couldn't find the paired ADB service.",
+                        message = if (connected) tr("Connected as shell.", "Συνδέθηκε στο κέλυφος του Android.") else tr("Couldn't find the paired ADB service.", "Δεν βρέθηκε η συζευγμένη υπηρεσία ADB."),
                     )
                 }
                 .onFailure { t ->
                     _state.value = _state.value.copy(
                         stage = DashStage.Error,
-                        message = t.message ?: "Connect failed",
+                        message = t.message ?: tr("Connect failed", "Αποτυχία σύνδεσης"),
                     )
                 }
         }
@@ -115,9 +116,9 @@ object AdbPairingCoordinator {
         if (submission == null) {
             _state.value = _state.value.copy(
                 stage = DashStage.Error,
-                message = "Enter the 6-digit code, or the pairing port and code.",
+                message = tr("Enter the 6-digit code, or the pairing port and code.", "Γράψε τον εξαψήφιο κωδικό ή τη θύρα και τον κωδικό."),
             )
-            postPairingNotification(context, "Enter code, or port and code, from the pairing dialog.")
+            postPairingNotification(context, tr("Enter code, or port and code, from the pairing dialog.", "Γράψε τον κωδικό ή τη θύρα και τον κωδικό από το παράθυρο σύζευξης."))
             return
         }
 
@@ -131,9 +132,9 @@ object AdbPairingCoordinator {
         if (endpoint == null) {
             _state.value = _state.value.copy(
                 stage = DashStage.Error,
-                message = "No pairing port found. Enter the port and code from the dialog.",
+                message = tr("No pairing port found. Enter the port and code from the dialog.", "Δεν βρέθηκε θύρα. Γράψε τη θύρα και τον κωδικό σύζευξης."),
             )
-            postPairingNotification(context, "Port not found. Reply with: port code")
+            postPairingNotification(context, tr("Port not found. Reply with: port code", "Δεν βρέθηκε θύρα. Γράψε τη θύρα και μετά τον κωδικό."))
             return
         }
 
@@ -154,26 +155,26 @@ object AdbPairingCoordinator {
         val hosts = listOf(LOCALHOST)
         _state.value = _state.value.copy(
             stage = DashStage.Pairing,
-            message = "Pairing on port ${endpoint.port}...",
+            message = tr("Pairing on port ${endpoint.port}...", "Σύζευξη στη θύρα ${endpoint.port}…"),
             endpoint = endpoint,
         )
-        postPairingNotification(context, "Pairing on port ${endpoint.port}...")
+        postPairingNotification(context, tr("Pairing on port ${endpoint.port}...", "Σύζευξη στη θύρα ${endpoint.port}…"))
 
         var lastFailure: Throwable? = null
         for (host in hosts) {
             runCatching {
                 PillionAdb.getInstance(context).pairDevice(host, endpoint.port, code)
             }.onSuccess {
-                _state.value = _state.value.copy(stage = DashStage.Connecting, message = "Paired. Connecting...")
+                _state.value = _state.value.copy(stage = DashStage.Connecting, message = tr("Paired. Connecting...", "Η σύζευξη έγινε. Σύνδεση…"))
                 stopDiscovery(context)
                 val connected = runCatching { PillionAdb.getInstance(context).autoConnectDevice(context, timeoutMs = 15_000) }.getOrDefault(false)
                 _state.value = _state.value.copy(
                     stage = if (connected) DashStage.Connected else DashStage.Error,
-                    message = if (connected) "Connected as shell." else "Paired, but could not connect.",
+                    message = if (connected) tr("Connected as shell.", "Συνδέθηκε στο κέλυφος του Android.") else tr("Paired, but could not connect.", "Η σύζευξη έγινε, αλλά η σύνδεση απέτυχε."),
                 )
                 postPairingNotification(
                     context,
-                    if (connected) "Connected. Tap to return to Pillion." else "Paired, but connect failed.",
+                    if (connected) tr("Connected. Tap to return to Pillion.", "Συνδέθηκε. Πάτησε για επιστροφή στο Pillion.") else tr("Paired, but connect failed.", "Η σύζευξη έγινε, αλλά η σύνδεση απέτυχε."),
                     ongoing = !connected,
                     showOpenAction = connected,
                 )
@@ -183,9 +184,9 @@ object AdbPairingCoordinator {
 
         _state.value = _state.value.copy(
             stage = DashStage.Error,
-            message = lastFailure?.message ?: "Pairing failed. Check the code before it expires.",
+            message = lastFailure?.message ?: tr("Pairing failed. Check the code before it expires.", "Αποτυχία σύζευξης. Έλεγξε τον κωδικό πριν λήξει."),
         )
-        postPairingNotification(context, "Pairing failed. Open the dialog and try again.")
+        postPairingNotification(context, tr("Pairing failed. Open the dialog and try again.", "Αποτυχία σύζευξης. Άνοιξε το παράθυρο και δοκίμασε ξανά."))
     }
 
     private fun parsePairingSubmission(input: String): PairingSubmission? {
@@ -223,7 +224,7 @@ object AdbPairingCoordinator {
                 Log.d(TAG, "adb pairing: discovery started for $serviceType")
                 _state.value = _state.value.copy(
                     stage = DashStage.Idle,
-                    message = "Waiting for the Wireless debugging pairing dialog...",
+                    message = tr("Waiting for the Wireless debugging pairing dialog...", "Αναμονή για το παράθυρο ασύρματης σύζευξης…"),
                 )
             }
 
@@ -244,9 +245,9 @@ object AdbPairingCoordinator {
                         Log.d(TAG, "adb pairing: resolved ${serviceInfo.serviceName} to $host:${serviceInfo.port}")
                         _state.value = _state.value.copy(
                             endpoint = endpoint,
-                            message = "Found pairing port ${endpoint.port}. Enter the code from Settings.",
+                            message = tr("Found pairing port ${endpoint.port}. Enter the code from Settings.", "Βρέθηκε η θύρα ${endpoint.port}. Γράψε τον κωδικό από τις Ρυθμίσεις."),
                         )
-                        postPairingNotification(context, "Found port ${endpoint.port}. Enter the 6-digit code.")
+                        postPairingNotification(context, tr("Found port ${endpoint.port}. Enter the 6-digit code.", "Βρέθηκε η θύρα ${endpoint.port}. Γράψε τον εξαψήφιο κωδικό."))
                     }
                 })
             }
@@ -264,7 +265,7 @@ object AdbPairingCoordinator {
                 Log.w(TAG, "adb pairing: discovery failed $errorCode for $serviceType")
                 _state.value = _state.value.copy(
                     stage = DashStage.Error,
-                    message = "ADB service discovery failed ($errorCode). Use split screen as fallback.",
+                    message = tr("ADB service discovery failed ($errorCode). Use split screen as fallback.", "Αποτυχία εντοπισμού ADB ($errorCode). Δοκίμασε διαίρεση οθόνης."),
                 )
             }
 
@@ -279,7 +280,7 @@ object AdbPairingCoordinator {
                 discoveryListener = null
                 _state.value = _state.value.copy(
                     stage = DashStage.Error,
-                    message = t.message ?: "ADB service discovery failed",
+                    message = t.message ?: tr("ADB service discovery failed", "Αποτυχία εντοπισμού της υπηρεσίας ADB"),
                 )
             }
     }
@@ -302,7 +303,7 @@ object AdbPairingCoordinator {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Pillion setup", NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CHANNEL_ID, tr("Pillion setup", "Ρύθμιση Pillion"), NotificationManager.IMPORTANCE_HIGH),
         )
     }
 
@@ -316,7 +317,7 @@ object AdbPairingCoordinator {
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            _state.value = _state.value.copy(message = "Allow notifications so Pillion can ask for the code in Settings.")
+            _state.value = _state.value.copy(message = tr("Allow notifications so Pillion can ask for the code in Settings.", "Επίτρεψε τις ειδοποιήσεις για να εισαγάγεις τον κωδικό στις Ρυθμίσεις."))
             return
         }
 
@@ -328,18 +329,18 @@ object AdbPairingCoordinator {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
         )
         val remoteInput = RemoteInput.Builder(KEY_PAIRING_CODE)
-            .setLabel("Code, or port and code")
+            .setLabel(tr("Code, or port and code", "Κωδικός ή θύρα και κωδικός"))
             .build()
         val replyAction = Notification.Action.Builder(
             android.R.drawable.ic_menu_send,
-            "Enter code",
+            tr("Enter code", "Εισαγωγή κωδικού"),
             replyPendingIntent,
         ).addRemoteInput(remoteInput).build()
 
         val contentIntent = openPillionPendingIntent(context)
         val openAction = Notification.Action.Builder(
             android.R.drawable.ic_menu_view,
-            "Open Pillion",
+            tr("Open Pillion", "Άνοιγμα Pillion"),
             contentIntent,
         ).build()
 
@@ -350,7 +351,7 @@ object AdbPairingCoordinator {
             Notification.Builder(context)
         })
             .setSmallIcon(android.R.drawable.ic_menu_manage)
-            .setContentTitle("Pillion Wireless debugging setup")
+            .setContentTitle(tr("Pillion Wireless debugging setup", "Ασύρματος εντοπισμός σφαλμάτων Pillion"))
             .setContentText(text)
             .setOngoing(ongoing)
             .setAutoCancel(!ongoing)

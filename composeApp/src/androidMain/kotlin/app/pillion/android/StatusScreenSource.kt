@@ -1,5 +1,6 @@
 package app.pillion.android
 
+import app.pillion.core.tr
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -14,7 +15,7 @@ import java.io.ByteArrayOutputStream
  * animate; the CCU's negotiated dimensions are used instead of a fixed XMAX size.
  */
 class StatusScreenSource(
-    private val message: String = PLEASE_LOCK_PHONE,
+    private val overrideText: String? = null,
 ) : ScreenSource {
     @Volatile private var startedAtMs = SystemClock.elapsedRealtime()
     private var width = 480
@@ -55,6 +56,7 @@ class StatusScreenSource(
     }
 
     private fun render(dots: Int): ByteArray {
+        val message = overrideText ?: PLEASE_LOCK_PHONE
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.BLACK)
@@ -87,7 +89,7 @@ class StatusScreenSource(
     }
 
     companion object {
-        const val PLEASE_LOCK_PHONE = "Please lock the phone"
+        val PLEASE_LOCK_PHONE get() = tr("Please lock the phone", "Κλείδωσε το κινητό")
         private const val DOT = "・"
         private const val MAX_DOTS = 3
         private const val DOT_INTERVAL_MS = 1_000L

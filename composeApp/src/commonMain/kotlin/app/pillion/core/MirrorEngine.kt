@@ -106,7 +106,7 @@ class MirrorEngine(
                 }
             } catch (t: Throwable) {
                 Logger.e("session failed", t)
-                if (running) _state.value = MirrorState.Error(t.message ?: "connection lost")
+                if (running) _state.value = MirrorState.Error(t.message ?: tr("connection lost", "Η σύνδεση διακόπηκε"))
             } finally {
                 running = false
                 runCatching { screen.stop() }

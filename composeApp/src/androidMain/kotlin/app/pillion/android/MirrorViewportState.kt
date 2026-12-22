@@ -1,5 +1,6 @@
 package app.pillion.android
 
+import app.pillion.core.tr
 import android.content.Context
 import app.pillion.core.MirrorFocus
 import app.pillion.core.MirrorZoom
@@ -80,7 +81,7 @@ internal object MirrorViewportState {
         ensureInitialized(context)
         val zoom = MirrorZoom.clamp(percent)
         prefs(context).edit().putInt(KEY_ZOOM, zoom).apply()
-        update(showMessage.thenMessage("Zoom $zoom%")) { it.copy(zoomPercent = zoom) }
+        update(showMessage.thenMessage(tr("Zoom $zoom%", "Μεγέθυνση $zoom%"))) { it.copy(zoomPercent = zoom) }
     }
 
     fun adjustZoom(context: Context, deltaPercent: Int) {
@@ -95,7 +96,7 @@ internal object MirrorViewportState {
             .putInt(KEY_CROP_Y, focus.yPercent)
             .putBoolean(KEY_CUSTOM, false)
             .apply()
-        update(showMessage.thenMessage("Crop: ${focus.label}")) {
+        update(showMessage.thenMessage(tr("Crop: ${focus.label}", "Περιοχή — ${focus.label}"))) {
             it.copy(xPercent = focus.xPercent, yPercent = focus.yPercent)
         }
     }
@@ -110,7 +111,7 @@ internal object MirrorViewportState {
             .putInt(KEY_CROP_Y, y)
             .putBoolean(KEY_CUSTOM, true)
             .apply()
-        update("Crop: $x%, $y%") { it.copy(xPercent = x, yPercent = y) }
+        update(tr("Crop: $x%, $y%", "Περιοχή — $x%, $y%")) { it.copy(xPercent = x, yPercent = y) }
     }
 
     fun center(context: Context) = setFocusPreset(context, MirrorFocus.CENTER)

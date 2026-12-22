@@ -1,5 +1,6 @@
 package app.pillion.android
 
+import app.pillion.core.tr
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
@@ -56,8 +57,7 @@ object DashHelper {
                 return
             }
             throw IllegalStateException(
-                "Wireless debugging is not connected. Connect to Wi-Fi once and re-run dash setup " +
-                    "before starting without Wi-Fi.",
+                tr("Wireless debugging is not connected. Connect to Wi-Fi once and re-run dash setup before starting without Wi-Fi.", "Δεν υπάρχει σύνδεση ασύρματου εντοπισμού σφαλμάτων. Συνδέσου με Wi-Fi και επανάλαβε τη ρύθμιση πριν ξεκινήσεις."),
             )
         }
 
@@ -65,7 +65,7 @@ object DashHelper {
         runCatching { adb.runShell("pkill -f app.pillion.server.DashServer") }
         waitUntilStopped()
         spawn(adb, appContext, quality, dashResolution)
-        check(waitUntilRunning(appContext)) { "Dash helper did not start" }
+        check(waitUntilRunning(appContext)) { tr("Dash helper did not start", "Η υπηρεσία οθόνης δεν ξεκίνησε") }
     }
 
     // Only the Android Wireless debugging connection established by the user.

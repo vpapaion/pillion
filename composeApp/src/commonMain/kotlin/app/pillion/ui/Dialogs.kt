@@ -1,5 +1,6 @@
 package app.pillion.ui
 
+import app.pillion.core.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -22,16 +23,14 @@ internal fun ExperimentalDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
-        title = { Text("Experimental software") },
+        title = { Text(tr("Experimental software", "Πειραματική εφαρμογή")) },
         text = {
             Text(
-                "Pillion is experimental and provided as-is — use it entirely at your own risk. " +
-                    "Set your route before you ride and keep your eyes on the road; never interact " +
-                    "with your phone while moving. Not affiliated with, or endorsed by, Yamaha or Garmin.",
+                tr("Pillion is experimental and provided as-is — use it entirely at your own risk. Set your route before you ride and keep your eyes on the road; never interact with your phone while moving. Not affiliated with, or endorsed by, Yamaha or Garmin.", "Το Pillion είναι πειραματικό και παρέχεται ως έχει. Το χρησιμοποιείς με δική σου ευθύνη. Ρύθμισε τη διαδρομή πριν ξεκινήσεις. Κράτα την προσοχή σου στον δρόμο και μη χειρίζεσαι το κινητό εν κινήσει. Η εφαρμογή δεν συνδέεται με τη Yamaha ή την Garmin και δεν έχει την έγκρισή τους."),
             )
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("I understand") }
+            TextButton(onClick = onDismiss) { Text(tr("I understand", "Κατάλαβα")) }
         },
     )
 }
@@ -42,10 +41,10 @@ internal fun UpdateDialog(update: UpdateInfo, onUpdate: () -> Unit, onDismiss: (
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Filled.SystemUpdate, contentDescription = null) },
-        title = { Text("Update available") },
+        title = { Text(tr("Update available", "Διαθέσιμη ενημέρωση")) },
         text = {
             Column {
-                Text("Pillion ${update.version} is available.")
+                Text(tr("Pillion ${update.version} is available.", "Διατίθεται το Pillion ${update.version}."))
                 if (update.notes.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
                     Text(
@@ -56,7 +55,7 @@ internal fun UpdateDialog(update: UpdateInfo, onUpdate: () -> Unit, onDismiss: (
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onUpdate) { Text("Get update") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Later") } },
+        confirmButton = { TextButton(onClick = onUpdate) { Text(tr("Get update", "Ενημέρωση")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Later", "Αργότερα")) } },
     )
 }

@@ -1,5 +1,6 @@
 package app.pillion.android
 
+import app.pillion.core.tr
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothSocket
@@ -25,7 +26,7 @@ class RfcommByteChannel : ByteChannel {
     @SuppressLint("MissingPermission") // BLUETOOTH_CONNECT is requested by the Activity before start
     override fun open() {
         cancelled = false // a new open() after the engine's retry cleanup is a fresh attempt
-        val adapter = BluetoothAdapter.getDefaultAdapter() ?: error("no Bluetooth adapter")
+        val adapter = BluetoothAdapter.getDefaultAdapter() ?: error(tr("no Bluetooth adapter", "Δεν υπάρχει προσαρμογέας Bluetooth"))
         // A phone may be paired with several "CCU" dashes at once — a real bike (e.g. YCCU_<serial>)
         // AND a dev emulator (YCCU-dev / YCCU-test). Picking just the first match dialed the wrong one
         // (the emulator) and timed out while the bike sat ignored. So try each candidate, real bikes
@@ -33,22 +34,22 @@ class RfcommByteChannel : ByteChannel {
         val candidates = adapter.bondedDevices
             .filter { d -> d.name?.let { it.startsWith("YCCU") || it.contains("CCU") } == true }
             .sortedBy { d -> val n = d.name?.lowercase().orEmpty(); if ("dev" in n || "test" in n) 1 else 0 }
-        if (candidates.isEmpty()) error("dash (YCCU…) is not paired")
+        if (candidates.isEmpty()) error(tr("dash (YCCU…) is not paired", "Δεν έχει γίνει σύζευξη με το καντράν (YCCU)"))
         // cancelDiscovery() needs BLUETOOTH_SCAN on Android 12+; it's only a connect-speed
         // optimization (nothing is discovering here), so ignore it if the permission is absent.
         runCatching { adapter.cancelDiscovery() }
         var lastError: Throwable? = null
         for (dash in candidates) {
-            if (cancelled) throw IOException("RFCOMM connection cancelled")
+            if (cancelled) throw IOException(tr("RFCOMM connection cancelled", "Ακυρώθηκε η σύνδεση RFCOMM"))
             Log.d("Pillion", "rfcomm: connecting to ${dash.name}")
             var attemptSocket: BluetoothSocket? = null
             try {
                 val s = dash.createInsecureRfcommSocketToServiceRecord(SPP_UUID)
                 attemptSocket = s
                 connectingSocket = s
-                if (cancelled) throw IOException("RFCOMM connection cancelled")
+                if (cancelled) throw IOException(tr("RFCOMM connection cancelled", "Ακυρώθηκε η σύνδεση RFCOMM"))
                 s.connect()
-                if (cancelled) throw IOException("RFCOMM connection cancelled")
+                if (cancelled) throw IOException(tr("RFCOMM connection cancelled", "Ακυρώθηκε η σύνδεση RFCOMM"))
                 socket = s
                 input = s.inputStream
                 output = s.outputStream
@@ -60,20 +61,20 @@ class RfcommByteChannel : ByteChannel {
                 Log.d("Pillion", "rfcomm: ${dash.name} unreachable (${t.message}); trying next")
                 runCatching { attemptSocket?.close() }
                 connectingSocket = null
-                if (cancelled) throw IOException("RFCOMM connection cancelled", t)
+                if (cancelled) throw IOException(tr("RFCOMM connection cancelled", "Ακυρώθηκε η σύνδεση RFCOMM"), t)
             }
         }
-        throw lastError ?: IllegalStateException("no CCU dash connectable")
+        throw lastError ?: IllegalStateException(tr("no CCU dash connectable", "Αδυναμία σύνδεσης με το καντράν"))
     }
 
     override fun write(bytes: ByteArray) {
-        val out = output ?: error("channel not open")
+        val out = output ?: error(tr("channel not open", "Το κανάλι είναι κλειστό"))
         out.write(bytes)
         out.flush()
     }
 
     override fun read(buffer: ByteArray): Int =
-        (input ?: error("channel not open")).read(buffer)
+        (input ?: error(tr("channel not open", "Το κανάλι είναι κλειστό"))).read(buffer)
 
     override fun close() {
         cancelled = true

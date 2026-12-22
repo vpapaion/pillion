@@ -1,5 +1,6 @@
 package app.pillion.android.nav
 
+import app.pillion.core.tr
 import app.pillion.core.AppInfo
 import app.pillion.nav.GeoPoint
 import app.pillion.nav.PlannedRoute
@@ -71,7 +72,7 @@ object RoutingClient {
     internal fun parseValhalla(root: JSONObject, destination: GeoPoint, destinationName: String): PlannedRoute {
         val trip = root.getJSONObject("trip")
         if (trip.optInt("status", 0) != 0) {
-            throw RoutingException(trip.optString("status_message", "No route"), 0)
+            throw RoutingException(trip.optString("status_message", tr("No route", "Δεν βρέθηκε διαδρομή")), 0)
         }
         val legs = trip.getJSONArray("legs")
         val points = ArrayList<GeoPoint>()
@@ -97,7 +98,7 @@ object RoutingClient {
                 )
             }
         }
-        if (points.size < 2) throw RoutingException("Route has no geometry", 0)
+        if (points.size < 2) throw RoutingException(tr("Route has no geometry", "Η διαδρομή δεν περιέχει συντεταγμένες"), 0)
         val summary = trip.optJSONObject("summary")
         return PlannedRoute(
             points = points,
@@ -118,7 +119,7 @@ object RoutingClient {
         }
         val params = buildString {
             append("?format=jsonv2&limit=8&addressdetails=0")
-            append("&accept-language=").append(enc(Locale.getDefault().toLanguageTag() + ",en"))
+            append("&accept-language=").append(enc(valhallaLanguage() + ",en"))
             append("&q=").append(enc(query))
             if (near != null) {
                 // Prefer (not restrict to) results around the rider.
@@ -147,12 +148,12 @@ object RoutingClient {
     fun resolveShared(text: String): Pair<Place?, String> {
         val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
         val label = lines.firstOrNull { !it.startsWith("http") } ?: ""
-        coordinatesIn(text)?.let { return Place(label.ifBlank { "Shared location" }, "", it) to label }
+        coordinatesIn(text)?.let { return Place(label.ifBlank { tr("Shared location", "Κοινόχρηστη τοποθεσία") }, "", it) to label }
         val link = Regex("""https?://\S+""").find(text)?.value
         if (link != null) {
             runCatching { followRedirects(link) }.getOrNull()?.let { finalUrl ->
                 coordinatesIn(URLDecoder.decode(finalUrl, "UTF-8"))?.let {
-                    val name = label.ifBlank { placeNameIn(finalUrl) ?: "Shared location" }
+                    val name = label.ifBlank { placeNameIn(finalUrl) ?: tr("Shared location", "Κοινόχρηστη τοποθεσία") }
                     return Place(name, "", it) to name
                 }
                 if (label.isBlank()) placeNameIn(finalUrl)?.let { return null to it }
@@ -233,7 +234,7 @@ object RoutingClient {
 
     /** Valhalla narrative locales are BCP-47 like "el-GR"; fall back to en-US for anything else. */
     private fun valhallaLanguage(): String {
-        val l = Locale.getDefault()
+        val l = Locale.forLanguageTag(tr("en-US", "el-GR"))
         return when (l.language) {
             "el" -> "el-GR"
             "de" -> "de-DE"

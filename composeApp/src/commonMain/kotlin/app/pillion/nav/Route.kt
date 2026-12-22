@@ -1,5 +1,6 @@
 package app.pillion.nav
 
+import app.pillion.core.tr
 import app.pillion.core.NavigationManeuver
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -103,20 +104,20 @@ object NavFormat {
     fun distance(meters: Double): String {
         if (meters.isNaN() || meters < 0) return "—"
         return when {
-            meters < 300 -> "${((meters / 10).roundToInt() * 10).coerceAtLeast(0)} m"
-            meters < 1_000 -> "${(meters / 50).roundToInt() * 50} m"
+            meters < 300 -> tr("${((meters / 10).roundToInt() * 10).coerceAtLeast(0)} m", "${((meters / 10).roundToInt() * 10).coerceAtLeast(0)} μ.")
+            meters < 1_000 -> tr("${(meters / 50).roundToInt() * 50} m", "${(meters / 50).roundToInt() * 50} μ.")
             meters < 10_000 -> {
                 val tenths = (meters / 100).roundToInt()
-                "${tenths / 10}.${tenths % 10} km"
+                tr("${tenths / 10}.${tenths % 10} km", "${tenths / 10},${tenths % 10} χλμ.")
             }
-            else -> "${(meters / 1_000).roundToInt()} km"
+            else -> tr("${(meters / 1_000).roundToInt()} km", "${(meters / 1_000).roundToInt()} χλμ.")
         }
     }
 
     fun duration(seconds: Double): String {
         if (seconds.isNaN() || seconds < 0) return "—"
         val minutes = (seconds / 60).roundToInt()
-        return if (minutes < 60) "$minutes min" else "${minutes / 60} h ${minutes % 60} min"
+        return if (minutes < 60) tr("$minutes min", "$minutes λεπ.") else tr("${minutes / 60} h ${minutes % 60} min", "${minutes / 60} ώ. ${minutes % 60} λεπ.")
     }
 
     /** "14:05" for an arrival [minutesOfDay] (local), wrapped to 24 h. */
