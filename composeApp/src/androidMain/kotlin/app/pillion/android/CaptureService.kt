@@ -7,8 +7,11 @@ import android.app.PendingIntent
 import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.Service
-import android.app.usage.UsageEvents
-import android.app.usage.UsageStatsManager
+import android.util.Log
+import app.pillion.core.DashMargins
+import app.pillion.core.DashMarginColor
+import app.pillion.core.DashDpi
+import kotlinx.coroutines.delay
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -33,8 +36,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.lang.reflect.Proxy
-import java.util.concurrent.Executor
 
 /**
  * Foreground service that hosts a mirroring session. MediaProjection requires a running
@@ -53,12 +54,14 @@ class CaptureService : Service() {
     private var sessionFocus = MirrorFocus.fromName(null)
     private var sessionLocationType = 0
     private var screenOffSource: ScreenOffGoogleMapsScreenSource? = null
-    private var dashSwitch: SwitchableScreenSource? = null
+    private var dashSource: DashStreamScreenSource? = null
+    private var dashModeSource: DashModeScreenSource? = null
     private var screenReceiver: BroadcastReceiver? = null
-    private var keyguardManager: KeyguardManager? = null
-    private var keyguardListener: Any? = null
     @Volatile private var dashPromotedAtMs = 0L
     @Volatile private var dashSawLockedKeyguard = false
+    @Volatile private var promotionGeneration = 0L
+    private var dashTarget: String? = null
+    @Volatile private var stopping = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         DiagnosticLog.attach(this)
@@ -70,6 +73,7 @@ class CaptureService : Service() {
             resumeProjection()
             return START_NOT_STICKY
         }
+        if (engine != null) return START_NOT_STICKY
         acquireWakeLock()
         _state.value = MirrorState.Connecting
 
@@ -84,10 +88,17 @@ class CaptureService : Service() {
         dashEnabled = intent?.getBooleanExtra(EXTRA_DASH_ENABLED, false) ?: false
         val screenOffDirectionsEnabled =
             intent?.getBooleanExtra(EXTRA_SCREEN_OFF_DIRECTIONS_ENABLED, false) ?: false
+        if (dashEnabled) {
+            MirrorViewportState.initialize(this, zoomPercent, mirrorFocus)
+            val component = packageManager.getLaunchIntentForPackage("com.google.android.apps.maps")
+                ?.component?.flattenToString()
+            startDashSession(maxOf(quality, 65), maxFps, dashResolution, component,
+                DashDpi.DEFAULT, DashMargins(0, 0), DashMarginColor.Black)
+            return START_NOT_STICKY
+        }
         startSession(
             quality,
             maxFps,
-            dashResolution,
             zoomPercent,
             mirrorFocus,
             screenOffDirectionsEnabled,
@@ -95,16 +106,10 @@ class CaptureService : Service() {
         return START_NOT_STICKY
     }
 
-    /**
-     * One Bluetooth/NaviLite session. It always mirrors the phone via MediaProjection; when dash mode
-     * is enabled it also spawns the privileged helper and switches the engine's source to the dash
-     * (foreground app on a trusted display) whenever the phone is locked — **mirror while unlocked,
-     * dash while locked**. The helper only encodes while locked, so it costs no extra battery idle.
-     */
+    // Standard mirror and standalone OSM navigation never start the dash helper.
     private fun startSession(
         quality: Int,
         maxFps: Int,
-        dashResolution: DashResolution,
         zoomPercent: Int,
         mirrorFocus: MirrorFocus,
         screenOffDirectionsEnabled: Boolean,
@@ -133,6 +138,7 @@ class CaptureService : Service() {
             startForegroundTyped(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or locationType)
         }.recoverCatching { error ->
             if (!hasLocation) throw error
+            sessionLocationType = 0
             DiagnosticLog.w(TAG, "location foreground type unavailable; continuing without GPS map", error)
             startForegroundTyped(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         }.isSuccess
@@ -162,84 +168,85 @@ class CaptureService : Service() {
                 screenOffSource = source
                 source.onMirrorLost = { promptForScreenCapture() }
             }
-        } else if (dashEnabled) {
-            val switch = SwitchableScreenSource(
-                mirror,
-                DashStreamScreenSource(this, overlayQuality = maxOf(quality, 65)),
-            )
-            dashSwitch = switch
-            // Spawn or reuse the helper. Starting it needs Wireless Debugging, but an already-running
-            // helper serves over loopback and survives Wi-Fi loss.
-            scope.launch(Dispatchers.IO) {
-                runCatching {
-                    DashHelper.ensureRunning(
-                        this@CaptureService,
-                        quality,
-                        dashResolution,
-                        zoomPercent,
-                        mirrorFocus,
-                        preferExisting = true,
-                    )
-                }
-                    .onFailure {
-                        DiagnosticLog.e(TAG, "dash: helper unavailable", it)
-                        fail(it.message ?: "Dash helper unavailable")
-                    }
-            }
-            registerScreenReceiver()
-            registerKeyguardUnlockListener()
-            // Self-heal: if the helper is killed (adbd restart on Wi-Fi/debug loss), respawn it over
-            // the loopback channel so the dash recovers instead of freezing.
-            DashHelper.startWatchdog(this, quality, dashResolution, zoomPercent, mirrorFocus)
-            switch
-        } else {
-            mirror
-        }
+        } else mirror
         runEngine(source, maxFps)
     }
 
-    /** Mirror while unlocked, dash while locked: promote the foreground app on lock, demote on unlock. */
-    private fun registerScreenReceiver() {
+    private fun startDashSession(quality: Int, fps: Int, resolution: DashResolution, component: String?, dpi: Int, margins: DashMargins, marginColor: DashMarginColor) {
+        if (component.isNullOrBlank()) {
+            fail("Install Google Maps or disable Dedicated dash display")
+            return
+        }
+        try {
+            startForegroundTyped(ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        } catch (t: Throwable) {
+            fail("VD foreground service unavailable")
+            return
+        }
+        val source = DashStreamScreenSource(this, dpi, margins, marginColor)
+        dashSource = source
+        val modeSource = DashModeScreenSource(source)
+        dashModeSource = modeSource
+        dashTarget = component
+        registerDashScreenReceiver()
+        runEngine(modeSource, fps, retryInitialConnection = true)
+        scope.launch(Dispatchers.IO) {
+            runCatching { DashHelper.ensureRunning(this@CaptureService, quality, resolution, preferExisting = true) }
+                .onSuccess {
+                    if (!stopping && dashEnabled) {
+                        DashHelper.startWatchdog(this@CaptureService, quality, resolution)
+                        // If Start happens while already locked, no SCREEN_OFF edge will arrive.
+                        val power = getSystemService(PowerManager::class.java)
+                        if (power?.isInteractive == false && dashPromotedAtMs == 0L) promoteDash("already asleep at Start")
+                    }
+                }
+                .onFailure {
+                    if (!stopping) {
+                        Log.e(TAG, "VD helper failed", it)
+                        fail(it.message ?: "VD helper unavailable")
+                    }
+                }
+        }
+    }
+
+
+    /**
+     * v40's phone power/keyguard state machine.  A real POWER press during an
+     * active promotion must DEMOTE and wake the system, not power down the VD.
+     * The 2.5-second settle guard ignores synthetic screen edges from the helper.
+     */
+    private fun registerDashScreenReceiver() {
         val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, intent: Intent) {
-                val action = intent.action
-                // onReceive runs on the main thread; promote/demote write to the helper socket, which
-                // is network I/O (NetworkOnMainThreadException otherwise), so do it off the main thread.
+            override fun onReceive(context: Context, intent: Intent) {
+                val action = intent.action ?: return
                 scope.launch(Dispatchers.IO) {
+                    if (stopping || !dashEnabled) return@launch
                     when (action) {
                         Intent.ACTION_SCREEN_OFF -> {
-                            if (dashPromotedAtMs != 0L) {
-                                DiagnosticLog.d(TAG, "dash: screen off while already promoted; keeping dash active")
-                                return@launch
-                            }
-                            val component = foregroundComponent()
-                            DiagnosticLog.d(TAG, "dash: screen off; foreground=$component")
-                            if (component == null) {
-                                DiagnosticLog.w(TAG, "dash: no foreground app; usage access may be missing")
+                            val promoted = dashPromotedAtMs
+                            if (promoted == 0L) promoteDash("SCREEN_OFF")
+                            else if (System.currentTimeMillis() - promoted >= PROMOTE_GRACE_MS) {
+                                demoteDash("POWER during PROMOTE")
                             } else {
-                                dashSwitch?.promote(component)
-                                dashPromotedAtMs = System.currentTimeMillis()
-                                dashSawLockedKeyguard = isKeyguardLockedNow()
-                                scheduleLockStateSample(dashPromotedAtMs)
+                                Log.d(TAG, "dash: ignoring synthetic SCREEN_OFF during settle")
                             }
                         }
                         Intent.ACTION_SCREEN_ON -> {
-                            val promotedAt = dashPromotedAtMs
-                            if (promotedAt != 0L) {
-                                val ageMs = System.currentTimeMillis() - promotedAt
-                                if (ageMs >= RETURN_TO_PHONE_GRACE_MS) {
-                                    returnToPhone("screen on")
-                                } else {
-                                    // The helper briefly wakes the device during PROMOTE so the virtual display
-                                    // can render. Ignore that synthetic wake; panel-off retries will blank display 0.
-                                    DiagnosticLog.d(TAG, "dash: ignoring promotion wake (${ageMs}ms)")
-                                    schedulePromotionWakeSettleCheck(promotedAt, ageMs)
+                            val promoted = dashPromotedAtMs
+                            if (promoted != 0L) {
+                                val age = System.currentTimeMillis() - promoted
+                                if (age >= PROMOTE_GRACE_MS) demoteDash("SCREEN_ON")
+                                else {
+                                    // Wake generated by the promotion itself. Wait for lock
+                                    // state to settle before taking action.
+                                    val generation = promotionGeneration
+                                    delay(PROMOTE_GRACE_MS - age + 150L)
+                                    if (generation == promotionGeneration && dashPromotedAtMs != 0L &&
+                                        dashSawLockedKeyguard && !isKeyguardLockedNow()) demoteDash("unlock settled")
                                 }
                             }
                         }
-                        Intent.ACTION_USER_PRESENT -> {
-                            returnToPhone("user present", force = true)
-                        }
+                        Intent.ACTION_USER_PRESENT -> demoteDash("USER_PRESENT", force = true)
                     }
                 }
             }
@@ -249,162 +256,62 @@ class CaptureService : Service() {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU)
+            registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+        else {
             @Suppress("UnspecifiedRegisterReceiverFlag")
             registerReceiver(receiver, filter)
         }
         screenReceiver = receiver
     }
 
-    /**
-     * Some devices do not send a useful SCREEN_ON transition after we blank display 0 directly.
-     * Keyguard unlock is the higher-signal event, but the listener is API 33+ and permission-gated,
-     * so it is registered defensively and the normal broadcasts remain as fallbacks.
-     */
-    private fun registerKeyguardUnlockListener() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        if (checkSelfPermission(PERMISSION_SUBSCRIBE_KEYGUARD) != PackageManager.PERMISSION_GRANTED) {
-            DiagnosticLog.d(TAG, "dash: keyguard unlock listener unavailable; permission not granted")
-            return
-        }
-        runCatching {
-            val manager = getSystemService(KeyguardManager::class.java)
-                ?: error("KeyguardManager unavailable")
-            val listenerClass = Class.forName("android.app.KeyguardManager\$KeyguardLockedStateListener")
-            val listener = Proxy.newProxyInstance(
-                listenerClass.classLoader,
-                arrayOf(listenerClass),
-            ) { _, method, args ->
-                if (method.name == "onKeyguardLockedStateChanged") {
-                    val locked = args?.firstOrNull() as? Boolean ?: return@newProxyInstance null
-                    scope.launch(Dispatchers.IO) {
-                        if (locked) {
-                            if (dashPromotedAtMs != 0L) dashSawLockedKeyguard = true
-                            DiagnosticLog.d(TAG, "dash: keyguard locked")
-                        } else {
-                            onKeyguardUnlocked()
-                        }
-                    }
-                }
-                null
-            }
-            val executor = Executor { runnable -> scope.launch(Dispatchers.IO) { runnable.run() } }
-            manager.javaClass
-                .getMethod("addKeyguardLockedStateListener", Executor::class.java, listenerClass)
-                .invoke(manager, executor, listener)
-            keyguardManager = manager
-            keyguardListener = listener
-            DiagnosticLog.d(TAG, "dash: keyguard unlock listener registered")
-        }.onFailure {
-            DiagnosticLog.d(TAG, "dash: keyguard unlock listener unavailable: ${it.javaClass.simpleName}")
-            keyguardManager = null
-            keyguardListener = null
-        }
-    }
-
-    private fun unregisterKeyguardUnlockListener() {
-        val manager = keyguardManager ?: return
-        val listener = keyguardListener ?: return
-        runCatching {
-            val listenerClass = Class.forName("android.app.KeyguardManager\$KeyguardLockedStateListener")
-            manager.javaClass
-                .getMethod("removeKeyguardLockedStateListener", listenerClass)
-                .invoke(manager, listener)
-        }
-        keyguardManager = null
-        keyguardListener = null
-    }
-
-    private fun onKeyguardUnlocked() {
-        val promotedAt = dashPromotedAtMs
-        if (promotedAt == 0L) return
-        val ageMs = System.currentTimeMillis() - promotedAt
-        if (dashSawLockedKeyguard || ageMs >= RETURN_TO_PHONE_GRACE_MS) {
-            returnToPhone("keyguard unlocked")
-        } else {
-            DiagnosticLog.d(TAG, "dash: ignoring keyguard-unlocked callback before lock settled (${ageMs}ms)")
-        }
-    }
-
-    private fun scheduleLockStateSample(promotedAt: Long) {
-        scope.launch(Dispatchers.IO) {
-            Thread.sleep(LOCK_STATE_SAMPLE_DELAY_MS)
-            if (dashPromotedAtMs == promotedAt && isKeyguardLockedNow()) {
-                dashSawLockedKeyguard = true
-                DiagnosticLog.d(TAG, "dash: keyguard locked after promotion")
-            }
-        }
-    }
-
-    private fun schedulePromotionWakeSettleCheck(promotedAt: Long, ageMs: Long) {
-        val delayMs = (RETURN_TO_PHONE_GRACE_MS - ageMs).coerceAtLeast(0L) + 150L
-        scope.launch(Dispatchers.IO) {
-            Thread.sleep(delayMs)
-            if (dashPromotedAtMs != promotedAt) return@launch
-            if (dashSawLockedKeyguard && isKeyguardUnlockedNow()) {
-                returnToPhone("unlock after promotion wake")
-            } else {
-                DiagnosticLog.d(TAG, "dash: promotion wake settled; keeping dash active")
-            }
-        }
-    }
-
-    private fun returnToPhone(reason: String, force: Boolean = false) {
-        if (!force && dashPromotedAtMs == 0L) return
-        DiagnosticLog.d(TAG, "dash: $reason; returning to phone")
-        dashPromotedAtMs = 0L
-        dashSawLockedKeyguard = false
-        dashSwitch?.demote()
-    }
-
     private fun isKeyguardLockedNow(): Boolean {
         val manager = getSystemService(KeyguardManager::class.java) ?: return false
-        return manager.isDeviceLocked || manager.isKeyguardLocked
+        return manager.isKeyguardLocked || manager.isDeviceLocked
     }
 
-    private fun isKeyguardUnlockedNow(): Boolean {
-        val manager = getSystemService(KeyguardManager::class.java) ?: return false
-        return !manager.isDeviceLocked && !manager.isKeyguardLocked
-    }
-
-    /** The foreground app's launcher component to promote at lock (excludes Pillion). */
-    private fun foregroundComponent(): String? {
-        val usm = getSystemService(UsageStatsManager::class.java) ?: return null
-        val now = System.currentTimeMillis()
-        val events = runCatching { usm.queryEvents(now - 60_000, now) }
-            .onFailure { DiagnosticLog.w(TAG, "dash: usage query failed", it) }
-            .getOrNull() ?: return null
-        val event = UsageEvents.Event()
-        var component: String? = null
-        while (events.hasNextEvent()) {
-            events.getNextEvent(event)
-            @Suppress("DEPRECATION")
-            if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND && event.packageName != packageName) {
-                val candidate = packageManager.getLaunchIntentForPackage(event.packageName)
-                    ?.component
-                    ?.flattenToString()
-                if (candidate == null) {
-                    DiagnosticLog.d(TAG, "dash: ignoring foreground package without launcher: ${event.packageName}")
-                } else {
-                    component = candidate
-                    DiagnosticLog.d(TAG, "dash: foreground candidate=$component")
-                }
-            }
+    @Synchronized
+    private fun promoteDash(reason: String) {
+        if (stopping || dashPromotedAtMs != 0L || !dashEnabled) return
+        val component = dashTarget ?: return
+        val at = System.currentTimeMillis()
+        dashPromotedAtMs = at
+        val generation = ++promotionGeneration
+        dashSawLockedKeyguard = isKeyguardLockedNow()
+        dashModeSource?.promote(component)
+        scope.launch(Dispatchers.IO) {
+            delay(250L)
+            if (generation == promotionGeneration && isKeyguardLockedNow()) dashSawLockedKeyguard = true
         }
-        if (component == null) DiagnosticLog.w(TAG, "dash: UsageStats returned no launchable foreground app")
-        return component
+        scope.launch(Dispatchers.IO) {
+            delay(PROMOTE_GRACE_MS + 150L)
+            if (generation != promotionGeneration || stopping) return@launch
+            val interactive = getSystemService(PowerManager::class.java)?.isInteractive
+            if (interactive == false) demoteDash("post-promote sleep recovery")
+        }
     }
 
-    private fun runEngine(screen: ScreenSource, maxFps: Int) {
-        val mirror = MirrorEngine(RfcommByteChannel(), screen, maxFps)
+    @Synchronized
+    private fun demoteDash(reason: String, force: Boolean = false) {
+        if (stopping || (!force && dashPromotedAtMs == 0L)) return
+        dashPromotedAtMs = 0L
+        promotionGeneration++
+        dashSawLockedKeyguard = false
+        dashModeSource?.demote()
+    }
+
+
+    private fun runEngine(screen: ScreenSource, maxFps: Int, retryInitialConnection: Boolean = false) {
+        val decorated = TracerScreenSource(this, screen)
+        val mirror = MirrorEngine(RfcommByteChannel(), decorated, maxFps,
+            retryInitialConnection = retryInitialConnection)
         engine = mirror
         scope.launch {
             mirror.state.collect { state ->
                 _state.value = state
                 when (state) {
                     is MirrorState.Streaming -> updateNotification("Streaming — ${state.kbPerFrame} KB/frame")
+                    MirrorState.Connecting -> updateNotification("Connecting to dash…")
                     is MirrorState.Error -> { updateNotification(state.message); stopSelf() }
                     else -> {}
                 }
@@ -422,29 +329,17 @@ class CaptureService : Service() {
             ?: DashResolution.DEFAULT
     }
 
-    private fun killHelper() {
-        runCatching { PillionAdb.getInstance(this).runShell("pkill -f app.pillion.server.DashServer") }
-    }
-
     private fun fail(message: String) {
         _state.value = MirrorState.Error(message)
         stopSelf()
     }
 
     override fun onDestroy() {
+        stopping = true
         screenOffSource = null
-        engine?.stop()
-        DashHelper.stopWatchdog() // stop first, so it doesn't respawn the helper we're tearing down
         screenReceiver?.let { runCatching { unregisterReceiver(it) } }
-        unregisterKeyguardUnlockListener()
-        // The helper is detached (orphaned to init), so it won't die on its own. Tell it to QUIT over
-        // loopback — works with no network — to release the trusted display; pkill over ADB is a
-        // best-effort backup (only reachable while wifi is up). Detached thread: must outlive cancel().
-        val switch = dashSwitch
-        if (dashEnabled) Thread {
-            runCatching { switch?.quit() }
-            killHelper()
-        }.start()
+        if (dashEnabled) DashHelper.stopWatchdog()
+        engine?.stop()
         scope.cancel()
         releaseWakeLock()
         _state.value = MirrorState.Idle
@@ -582,10 +477,8 @@ class CaptureService : Service() {
         private const val CHANNEL_ID = "pillion"
         private const val TAG = "Pillion"
         private const val MAX_SESSION_MS = 3L * 60 * 60 * 1000 // 3h safety cap
-        private const val RETURN_TO_PHONE_GRACE_MS = 3_000L
-        private const val LOCK_STATE_SAMPLE_DELAY_MS = 250L
-        private const val PERMISSION_SUBSCRIBE_KEYGUARD =
-            "android.permission.SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE"
+        private const val PROMOTE_GRACE_MS = 2500L
+
         const val ACTION_STOP = "app.pillion.action.STOP"
         const val EXTRA_QUALITY = "quality"
         const val EXTRA_MAX_FPS = "maxFps"

@@ -81,8 +81,8 @@ internal fun DashOnboarding(
             0 -> Page(
                 hero = { IconHero(Icons.Filled.TwoWheeler) },
                 title = "Your nav, on the dash",
-                subtitle = "Keep your maps app on the bike screen — in landscape, with your phone " +
-                    "screen off. Unlike mirroring, the dash shows only your app and your phone stays free.",
+                subtitle = "Use Google Maps with the phone " +
+                    "screen off. Pairing gives Pillion powerful Android shell access. Use a trusted network.",
                 step = 0,
                 primary = "Get started" to { step = 1 },
                 secondary = "Maybe later" to onOptOut,
@@ -128,10 +128,9 @@ internal fun DashOnboarding(
             else -> Page(
                 hero = { IconHero(Icons.Filled.CheckCircle) },
                 title = "You're all set",
-                subtitle = "Open your nav app and start Pillion as usual. While you ride with the phone " +
-                    "unlocked it mirrors your screen — lock the phone and your nav automatically stays " +
-                    "on the dash, screen off. Keep Wi-Fi available for setup; after that it works " +
-                    "without Wi-Fi until the phone restarts.",
+                subtitle = "Start Pillion, open Google Maps and begin navigation. Lock the phone " +
+                    "to move Maps to the dash. Unlock to return Maps to the phone. If the helper " +
+                    "stops, reconnect on Wi-Fi. Disable this mode to use the standalone route.",
                 step = 3,
                 primary = "Done" to onFinish,
             )

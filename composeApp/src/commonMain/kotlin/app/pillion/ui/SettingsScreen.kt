@@ -297,7 +297,7 @@ internal fun SettingsScreen(
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            "Keep your nav app on the dash with the phone screen off.",
+                            "Google Maps when locked. Overrides the standalone map.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -316,8 +316,8 @@ internal fun SettingsScreen(
                 DashResolutionSelector(dashResolution, onDashResolution)
             }
             Text(
-                "Casts the real app to the dash in landscape with the screen off. Run setup once " +
-                    "while Wi-Fi is connected; after that it can start without Wi-Fi until restart.",
+                "Requires Wireless debugging for setup and helper restarts. Set up on trusted Wi-Fi. " +
+                    "Start, open Maps, then lock. Disable to return to regular mirroring and GPS.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 6.dp, top = 8.dp, end = 6.dp),
