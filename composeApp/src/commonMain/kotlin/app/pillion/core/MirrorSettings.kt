@@ -15,4 +15,5 @@ data class MirrorSettings(
     val dashResolution: DashResolution = DashResolution.DEFAULT,
     val zoomPercent: Int = MirrorZoom.DEFAULT_PERCENT,
     val focus: MirrorFocus = MirrorFocus.DEFAULT,
+    val mapOnly: Boolean = false,
 )

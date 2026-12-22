@@ -38,11 +38,12 @@ import java.io.ByteArrayOutputStream
  */
 class ScreenOffGoogleMapsScreenSource(
     context: Context,
-    initialMirror: ScreenSource,
+    initialMirror: ScreenSource?,
     private val quality: Int = 65,
 ) : ScreenSource, DashboardCropControl {
     /** Swappable: after Android stops screen sharing on lock, a re-granted capture replaces it. */
-    @Volatile private var mirror: ScreenSource = initialMirror
+    @Volatile private var mirror: ScreenSource? = initialMirror
+    private val mapOnly = initialMirror == null
     /** Called once per lost capture when the screen is back on and the old capture is dead. */
     @Volatile var onMirrorLost: (() -> Unit)? = null
     @Volatile private var mirrorLostReported = false
@@ -102,7 +103,7 @@ class ScreenOffGoogleMapsScreenSource(
     @Volatile private var captureConfirmedDead = false
 
     override fun start() {
-        mirror.start()
+        mirror?.start()
         RouteNavigationState.restore(appContext)
         liveMap.start()
         if (removeRouteListener == null) {
@@ -132,7 +133,7 @@ class ScreenOffGoogleMapsScreenSource(
         cachedScreenOffFrame = null
         lastDirectionSignature = null
         DiagnosticLog.d(TAG, "screen-off directions: new screen capture attached")
-        if (old !== newMirror) runCatching { old.stop() }
+        if (old !== newMirror) runCatching { old?.stop() }
     }
 
     override fun latestFrame(): ByteArray? = try {
@@ -163,6 +164,18 @@ class ScreenOffGoogleMapsScreenSource(
             verifyingResume = false
             return navigationFrame()
         }
+        if (mapOnly) {
+            val signature = "gps|"+liveMap.revision()+"|"+app.pillion.core.Language.greek
+            cachedScreenOffFrame?.let { if (signature == lastDirectionSignature) return it }
+            liveMap.draw(canvas, WIDTH, HEIGHT, centered = true)
+            val frame = ByteArrayOutputStream().use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(40, 90), out)
+                out.toByteArray()
+            }
+            lastDirectionSignature = signature
+            cachedScreenOffFrame = frame
+            return frame
+        }
         val interactive = powerManager?.isInteractive != false
         if (!interactive) {
             wasInteractive = false
@@ -179,13 +192,13 @@ class ScreenOffGoogleMapsScreenSource(
             resumeDeadlineAt = SystemClock.elapsedRealtime() + RESUME_GRACE_MS
             DiagnosticLog.d(TAG, "screen-off directions: screen on — verifying live capture before resuming mirror")
         }
-        if (!verifyingResume) return mirror.latestFrame()
+        if (!verifyingResume && freshness?.isCaptureStopped() != true) return mirror?.latestFrame()
 
         val fresh = freshness ?: run {
             // No freshness signal available (shouldn't happen — MediaProjectionScreenSource always
             // implements it). Fail open rather than get stuck on the directions card forever.
             verifyingResume = false
-            return mirror.latestFrame()
+            return mirror?.latestFrame()
         }
         if (fresh.isCaptureStopped()) {
             if (!mirrorLostReported) {
@@ -202,7 +215,7 @@ class ScreenOffGoogleMapsScreenSource(
         if (fresh.frameGeneration() != resumeBaselineGeneration) {
             DiagnosticLog.d(TAG, "screen-off directions: fresh mirror frame confirmed — resuming live mirror")
             verifyingResume = false
-            return mirror.latestFrame()
+            return mirror?.latestFrame()
         }
         if (SystemClock.elapsedRealtime() >= resumeDeadlineAt) {
             return screenOffFrame(paused = true)
@@ -399,7 +412,7 @@ class ScreenOffGoogleMapsScreenSource(
     }
 
     override fun cycleCropPreset(delta: Int) {
-        if (RouteNavigationState.hasDestination() || !wasInteractive || verifyingResume) {
+        if (mapOnly || RouteNavigationState.hasDestination() || !wasInteractive || verifyingResume) {
             liveMap.adjustMapZoom(delta)
         } else {
             (mirror as? DashboardCropControl)?.cycleCropPreset(delta)
@@ -412,7 +425,7 @@ class ScreenOffGoogleMapsScreenSource(
         removeRouteListener?.invoke()
         removeRouteListener = null
         runCatching { liveMap.stop() }
-        runCatching { mirror.stop() }
+        runCatching { mirror?.stop() }
         cachedScreenOffFrame = null
         runCatching { bitmap.recycle() }
     }

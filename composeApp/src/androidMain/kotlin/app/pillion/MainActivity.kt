@@ -143,6 +143,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun launchSession() {
+        if (!pendingSdl && pendingSettings.mapOnly) {
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+                checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                android.widget.Toast.makeText(this, tr("Allow location for the GPS map.",
+                    "Για τον χάρτη GPS χρειάζεται άδεια τοποθεσίας."), android.widget.Toast.LENGTH_LONG).show()
+                return
+            }
+            val service = Intent(this, CaptureService::class.java)
+                .putExtra(CaptureService.EXTRA_MAP_ONLY, true)
+                .putExtra(CaptureService.EXTRA_QUALITY, pendingSettings.quality)
+                .putExtra(CaptureService.EXTRA_MAX_FPS, pendingSettings.maxFps)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service)
+            else startService(service)
+            return
+        }
         if (!pendingSdl && settingsStore.dashEnabled()) {
             val service = Intent(this, CaptureService::class.java)
                 .putExtra(CaptureService.EXTRA_DASH_ENABLED, true)
@@ -181,7 +196,7 @@ class MainActivity : ComponentActivity() {
     private fun requiredPermissions(): List<String> = buildList {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(Manifest.permission.BLUETOOTH_CONNECT)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-        if (!pendingSdl && !settingsStore.dashEnabled() && settingsStore.screenOffDirectionsEnabled()) {
+        if (!pendingSdl && (pendingSettings.mapOnly || (!settingsStore.dashEnabled() && settingsStore.screenOffDirectionsEnabled()))) {
             add(Manifest.permission.ACCESS_COARSE_LOCATION)
             add(Manifest.permission.ACCESS_FINE_LOCATION)
         }

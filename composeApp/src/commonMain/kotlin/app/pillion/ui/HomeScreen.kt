@@ -49,6 +49,7 @@ internal fun HomeScreen(
     onOpenSettings: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
+    onMapOnly: (() -> Unit)? = null,
     onOpenRoutePlanner: (() -> Unit)? = null,
     onOpenPhone: (() -> Unit)? = null,
     dedicated: Boolean = false,
@@ -79,6 +80,15 @@ internal fun HomeScreen(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.Center,
                 ) {
+                    if (onMapOnly != null) {
+                        androidx.compose.material3.OutlinedButton(onClick = onMapOnly, modifier = Modifier.fillMaxWidth()) {
+                            Text(tr("Start GPS map", "Χάρτης GPS"))
+                        }
+                        Text(tr("Works when locked. Uses location and online maps without screen sharing.",
+                            "Λειτουργεί με κλειδωμένο κινητό. Χρειάζεται τοποθεσία και Internet, χωρίς κοινή χρήση οθόνης."),
+                            style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(12.dp))
+                    }
                     ConnectGuide()
                 }
             } else {
@@ -101,7 +111,7 @@ internal fun HomeScreen(
             androidx.compose.material3.OutlinedButton(
                 onClick = onOpenRoutePlanner,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(tr("Navigate on dash (works with phone locked)", "Πλοήγηση με κλειστή οθόνη")) }
+            ) { Text(tr("Plan a route", "Σχεδιασμός διαδρομής")) }
             Spacer(Modifier.height(10.dp))
         }
         PrimaryButton(state, onStart, onStop)

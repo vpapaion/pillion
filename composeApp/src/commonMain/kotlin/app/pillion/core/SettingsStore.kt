@@ -5,6 +5,11 @@ package app.pillion.core
  * provide it (Android: SharedPreferences). A null store simply means "use defaults" (e.g. previews).
  */
 interface SettingsStore {
+    fun imageQuality(): Int = 40
+    fun setImageQuality(value: Int) {}
+    fun frameLimit(): Int = 15
+    fun setFrameLimit(value: Int) {}
+
     fun themeMode(): ThemeMode
     fun setThemeMode(mode: ThemeMode)
 

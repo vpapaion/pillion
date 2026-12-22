@@ -61,8 +61,8 @@ fun App(
 
         val controller = remember(profile.id) { controllerFor(profile) }
         val state by controller.state.collectAsState()
-        var quality by rememberSaveable { mutableStateOf(40) }
-        var maxFps by rememberSaveable { mutableStateOf(15) }
+        var quality by rememberSaveable { mutableStateOf(settingsStore?.imageQuality() ?: 40) }
+        var maxFps by rememberSaveable { mutableStateOf(settingsStore?.frameLimit() ?: 15) }
         var showSettings by rememberSaveable { mutableStateOf(false) }
         var showDashOnboarding by rememberSaveable { mutableStateOf(false) }
         var dashEnabled by remember { mutableStateOf(settingsStore?.dashEnabled() ?: false) }
@@ -103,9 +103,9 @@ fun App(
         } else if (showSettings) {
             SettingsScreen(
                 quality = quality,
-                onQuality = { quality = it },
+                onQuality = { quality = it; settingsStore?.setImageQuality(it) },
                 maxFps = maxFps,
-                onMaxFps = { maxFps = it },
+                onMaxFps = { maxFps = it; settingsStore?.setFrameLimit(it) },
                 themeMode = themeMode,
                 onThemeMode = { themeMode = it; settingsStore?.setThemeMode(it) },
                 dashSupported = dashSetup != null && !profile.requiresUsb,
@@ -171,6 +171,9 @@ fun App(
                         ),
                     )
                 },
+                onMapOnly = if (profile.requiresUsb || dashEnabled || onOpenRoutePlanner == null) null else ({
+                    controller.start(MirrorSettings(quality = quality, maxFps = maxFps, mapOnly = true))
+                }),
                 onStop = controller::stop,
                 onOpenRoutePlanner = if (dashEnabled && !profile.requiresUsb) null else onOpenRoutePlanner,
                 onOpenPhone = onOpenPhone,

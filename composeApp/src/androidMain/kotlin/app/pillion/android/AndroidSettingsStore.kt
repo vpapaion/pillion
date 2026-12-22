@@ -13,6 +13,14 @@ import app.pillion.core.ThemeMode
 /** [SettingsStore] backed by SharedPreferences. Single responsibility: persist preferences. */
 class AndroidSettingsStore(context: Context) : SettingsStore {
     private val appContext = context.applicationContext
+    override fun imageQuality() = prefs.getInt("imageQuality", 40).coerceIn(10, 80)
+    override fun setImageQuality(value: Int) {
+        prefs.edit().putInt("imageQuality", value.coerceIn(10, 80)).apply()
+    }
+    override fun frameLimit() = prefs.getInt("frameLimit", 15).coerceIn(5, 30)
+    override fun setFrameLimit(value: Int) {
+        prefs.edit().putInt("frameLimit", value.coerceIn(5, 30)).apply()
+    }
     private val prefs = appContext.getSharedPreferences("pillion.settings", Context.MODE_PRIVATE)
 
     init {
