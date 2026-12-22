@@ -61,6 +61,19 @@ jobs:
       - name: Name APK
         run: cp composeApp/build/outputs/apk/debug/composeApp-debug.apk Pillion-Zoom-Tracer7-Phone-0.4.0.apk
 
+      - name: Check APK and tests
+        run: |
+          APK=Pillion-Zoom-Tracer7-Phone-0.4.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep '^package:'
+          sha256sum "$APK"
+          python3 - <<'PYTHON'
+          import glob, xml.etree.ElementTree as ET
+          suites = [ET.parse(p).getroot() for p in glob.glob("composeApp/build/test-results/testDebugUnitTest/TEST-*.xml")]
+          assert any("PhoneAlertsTest" in s.get("name") for s in suites)
+          print("Unit test totals", {key: sum(int(s.get(key, 0)) for s in suites) for key in ["tests", "skipped", "errors", "failures"]})
+          PYTHON
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

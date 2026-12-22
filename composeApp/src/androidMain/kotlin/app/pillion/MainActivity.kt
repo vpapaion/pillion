@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
                 googleMapsOverlaySupported = true,
                 onOpenNotificationAccess = ::openNotificationAccessSettings,
                 onExportDiagnosticLog = ::exportDiagnosticLog,
+                onOpenPhone = { startActivity(Intent(this, app.pillion.android.PhoneActivity::class.java)) },
                 onOpenRoutePlanner = {
                     startActivity(Intent(this, app.pillion.android.nav.RoutePlannerActivity::class.java))
                 },

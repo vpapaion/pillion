@@ -89,7 +89,7 @@ class AndroidSettingsStore(context: Context) : SettingsStore {
 
     private companion object {
         const val KEY_THEME = "theme_mode"
-        const val KEY_DASH_ENABLED = "dash_enabled"
+        const val KEY_DASH_ENABLED = "tracer_maps_dedicated_opt_in"
         const val KEY_DASH_RESOLUTION = "dash_resolution"
         const val KEY_MIRROR_ZOOM = "mirror_zoom_percent"
         const val KEY_MIRROR_FOCUS = "mirror_focus"

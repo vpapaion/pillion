@@ -96,7 +96,7 @@ object DashHelper {
                         if (DashHelper.isRunning(appContext)) continue
                         // A helper we just spawned is still coming up; don't pkill+respawn it mid-startup.
                         if (SystemClock.elapsedRealtime() - lastSpawnAt < SPAWN_GRACE_MS) continue
-                        Log.w(TAG, "dash: helper down — attempting respawn over loopback")
+                        Log.w(TAG, "dash: helper down — attempting respawn via Wireless debugging")
                         runCatching { ensureRunning(appContext, quality, dashResolution) }
                             .onSuccess { Log.i(TAG, "dash: helper respawned") }
                             .onFailure { Log.w(TAG, "dash: respawn failed (offline / adb gone): ${it.message}") }
