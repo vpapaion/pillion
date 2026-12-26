@@ -53,6 +53,8 @@ internal fun HomeScreen(
     onOpenRoutePlanner: (() -> Unit)? = null,
     onOpenPhone: (() -> Unit)? = null,
     dedicated: Boolean = false,
+    onResumeCapture: (() -> Unit)? = null,
+    onBlackScreen: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxSize()
@@ -100,6 +102,21 @@ internal fun HomeScreen(
         if (dedicated) {
             Text(tr("Dedicated display  ·  Start, open Google Maps, then lock the phone.", "Ανεξάρτητη οθόνη · Ξεκίνησε την προβολή, άνοιξε το Google Maps και κλείδωσε το κινητό."),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        }
+        if (onResumeCapture != null) {
+            Button(onClick = onResumeCapture, modifier = Modifier.fillMaxWidth()) {
+                Text(tr("Show my app on the dash again", "Επαναφορά εφαρμογής στο καντράν"))
+            }
+            Spacer(Modifier.height(6.dp))
+        }
+        if (onBlackScreen != null) {
+            androidx.compose.material3.OutlinedButton(onClick = onBlackScreen, modifier = Modifier.fillMaxWidth()) {
+                Text(tr("Allow black screen & quick resume", "Ενεργοποίηση μαύρης οθόνης και επαναφοράς"))
+            }
+            Text(tr("Lets the app stay on the dash with the phone screen black, and asks to share again right after you unlock.",
+                "Η εφαρμογή μένει στο καντράν με μαύρη την οθόνη του κινητού. Μετά από ξεκλείδωμα ζητά αμέσως ξανά κοινή χρήση."),
+                style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(6.dp))
         }
         if (onOpenPhone != null) {
             androidx.compose.material3.OutlinedButton(onClick = onOpenPhone, modifier = Modifier.fillMaxWidth()) {
@@ -177,6 +194,23 @@ private fun StatusDisplay(state: MirrorState) {
                 Spacer(Modifier.height(16.dp))
                 Text(tr("Connecting to dash…", "Σύνδεση με το καντράν…"), style = MaterialTheme.typography.titleMedium)
             }
+            MirrorState.Reconnecting -> {
+                CircularProgressIndicator(
+                    color = MaterialTheme.colorScheme.primary,
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(34.dp),
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(tr("Waiting for the bike…", "Αναμονή για τη μηχανή…"), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    tr("It reconnects by itself when the bike is on and the dash shows Navigation.",
+                        "Συνδέεται μόνο του όταν ανάψει η μηχανή και το καντράν είναι στην Πλοήγηση."),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
             is MirrorState.Streaming -> {
                 Text(
                     formatFps(state.fps),
@@ -235,8 +269,8 @@ private fun ConnectGuide() {
         tr("Pair your phone with the bike in your Bluetooth settings (one time only).", "Κάνε μία φορά σύζευξη του κινητού με τη μηχανή από τις ρυθμίσεις Bluetooth."),
         tr("Mount the phone in landscape and turn on auto-rotate, so the map fills the dash.", "Τοποθέτησε το κινητό οριζόντια και ενεργοποίησε την αυτόματη περιστροφή για να γεμίσει ο χάρτης την οθόνη."),
         tr("On the bike, switch the dash to Navigation mode.", "Επίλεξε τη λειτουργία πλοήγησης στο καντράν της μηχανής."),
-        tr("Tap Start mirroring, then choose \"Entire screen\" and allow capture.", "Πάτησε «Έναρξη προβολής», επίλεξε «Ολόκληρη οθόνη» και επίτρεψε την καταγραφή."),
-        tr("Open Waze or Google Maps — it appears on your dash.", "Άνοιξε το Waze ή το Google Maps για να εμφανιστεί στο καντράν."),
+        tr("Tap Start mirroring, choose \"A single app\" and pick your navigation app.", "Πάτησε «Έναρξη προβολής», επίλεξε «Μία εφαρμογή» και διάλεξε την εφαρμογή πλοήγησης."),
+        tr("Don't lock the phone: tap \"Black screen\" in Pillion's notification. Hold the screen to bring it back.", "Μην κλειδώσεις το κινητό: πάτησε «Μαύρη οθόνη» στην ειδοποίηση του Pillion. Κράτα πατημένη την οθόνη για επαναφορά."),
     )
     Column(Modifier.fillMaxWidth()) {
         Text(
@@ -279,7 +313,7 @@ private fun StepRow(number: Int, text: String) {
 @Composable
 private fun PrimaryButton(state: MirrorState, onStart: () -> Unit, onStop: () -> Unit) {
     val active = state is MirrorState.Streaming || state is MirrorState.Connecting ||
-        state is MirrorState.Broadcasting
+        state is MirrorState.Broadcasting || state is MirrorState.Reconnecting
     Button(
         onClick = if (active) onStop else onStart,
         modifier = Modifier.fillMaxWidth().height(56.dp),

@@ -151,6 +151,19 @@ class MediaProjectionScreenSource(
 
     override fun isCaptureStopped(): Boolean = captureStopped
 
+    /** True when the newest capture is (almost) entirely black. */
+    fun looksBlack(): Boolean {
+        val bitmap = latest ?: return false
+        return runCatching {
+            var dark = 0
+            for (row in 0 until 8) for (column in 0 until 16) {
+                val pixel = bitmap.getPixel((column * 2 + 1) * WIDTH / 32, (row * 2 + 1) * HEIGHT / 16)
+                if (Color.red(pixel) < 24 && Color.green(pixel) < 24 && Color.blue(pixel) < 24) dark++
+            }
+            dark >= 122 // of 128; leaves room for the grey hint text
+        }.getOrDefault(false)
+    }
+
     /** Diagnostic: how long since a genuinely new frame was captured (not just requested). */
     fun msSinceLastFrame(): Long =
         if (lastFrameAt == 0L) Long.MAX_VALUE else SystemClock.elapsedRealtime() - lastFrameAt

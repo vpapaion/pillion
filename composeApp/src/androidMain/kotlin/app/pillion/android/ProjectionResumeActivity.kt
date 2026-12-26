@@ -1,6 +1,7 @@
 package app.pillion.android
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
@@ -27,6 +28,7 @@ class ProjectionResumeActivity : ComponentActivity() {
         } else {
             DiagnosticLog.d("Pillion", "re-grant: rider declined screen sharing")
         }
+        CaptureService.promptClosed()
         finish()
     }
 
@@ -35,7 +37,8 @@ class ProjectionResumeActivity : ComponentActivity() {
         DiagnosticLog.attach(applicationContext)
         if (savedInstanceState == null) {
             val mpm = getSystemService(MediaProjectionManager::class.java)
-            if (mpm == null) {
+            // A grant given while locked is revoked at once; the service asks again after unlock.
+            if (mpm == null || getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) {
                 finish()
                 return
             }

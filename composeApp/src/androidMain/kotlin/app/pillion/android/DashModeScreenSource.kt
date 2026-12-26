@@ -12,10 +12,19 @@ class DashModeScreenSource(
 ) : ScreenSource {
     private enum class Mode { STATUS, PROMOTING, DASH }
     private val status = StatusScreenSource()
+    /** Drawn by Pillion itself; replaces the "lock the phone" card when the helper cannot run. */
+    @Volatile private var fallback: ScreenSource? = null
     @Volatile private var mode = Mode.STATUS
     @Volatile private var promoteStartFrameSeq = 0L
 
     fun showingApp(): Boolean = mode == Mode.DASH
+
+    fun useFallback(source: ScreenSource) {
+        source.start()
+        fallback = source
+    }
+
+    private fun idleFrame(): ByteArray? = fallback?.latestFrame() ?: status.latestFrame()
 
     override fun start() {
         status.start()
@@ -28,18 +37,18 @@ class DashModeScreenSource(
     }
 
     override fun latestFrame(): ByteArray? = when (mode) {
-        Mode.STATUS -> status.latestFrame()
+        Mode.STATUS -> idleFrame()
         Mode.PROMOTING -> {
             val fresh = dash.receivedFrameSequence() > promoteStartFrameSeq
             val frame = if (fresh) dash.latestFrame() else null
-            if (frame == null) status.latestFrame()
+            if (frame == null) idleFrame()
             else {
                 mode = Mode.DASH
                 Log.i(TAG, "VD first fresh frame; STATUS -> DASH")
                 frame
             }
         }
-        Mode.DASH -> dash.latestFrame() ?: status.latestFrame()
+        Mode.DASH -> dash.latestFrame() ?: idleFrame()
     }
 
     fun promote(component: String) {
@@ -64,6 +73,8 @@ class DashModeScreenSource(
     override fun stop() {
         dash.quit()
         status.stop()
+        fallback?.stop()
+        fallback = null
     }
 
     private companion object { const val TAG = "Pillion" }

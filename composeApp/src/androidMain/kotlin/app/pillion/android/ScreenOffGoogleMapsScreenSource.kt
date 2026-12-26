@@ -40,6 +40,8 @@ class ScreenOffGoogleMapsScreenSource(
     context: Context,
     initialMirror: ScreenSource?,
     private val quality: Int = 65,
+    /** False for plain mirroring: no GPS or map downloads, only a message while the capture is gone. */
+    private val mapWhenLocked: Boolean = true,
 ) : ScreenSource, DashboardCropControl {
     /** Swappable: after Android stops screen sharing on lock, a re-granted capture replaces it. */
     @Volatile private var mirror: ScreenSource? = initialMirror
@@ -104,8 +106,10 @@ class ScreenOffGoogleMapsScreenSource(
 
     override fun start() {
         mirror?.start()
-        RouteNavigationState.restore(appContext)
-        liveMap.start()
+        if (mapWhenLocked) {
+            RouteNavigationState.restore(appContext)
+            liveMap.start()
+        }
         if (removeRouteListener == null) {
             removeRouteListener = RouteNavigationState.addListener {
                 cachedScreenOffFrame = null
@@ -128,8 +132,13 @@ class ScreenOffGoogleMapsScreenSource(
         val old = mirror
         mirror = newMirror
         mirrorLostReported = false
-        wasInteractive = false
-        verifyingResume = false
+        captureConfirmedDead = false
+        // Every frame of a brand-new capture is live. Counting only frames newer than "now" left a
+        // still screen (one frame, then nothing) stuck on the paused card although sharing worked.
+        wasInteractive = true
+        resumeBaselineGeneration = 0L
+        resumeDeadlineAt = SystemClock.elapsedRealtime() + RESUME_GRACE_MS
+        verifyingResume = true
         cachedScreenOffFrame = null
         lastDirectionSignature = null
         DiagnosticLog.d(TAG, "screen-off directions: new screen capture attached")
@@ -157,11 +166,31 @@ class ScreenOffGoogleMapsScreenSource(
         }
     }
 
+    /** The system ended the capture (Android does so on lock); only a new grant brings the app back. */
+    fun captureLost(): Boolean = freshness?.isCaptureStopped() == true
+
+    /** Pillion's own route is on the dash, so the shared app is not needed right now. */
+    fun showsRoute(): Boolean = mapWhenLocked && RouteNavigationState.hasDestination()
+
+    fun showsBlackApp(): Boolean = (mirror as? MediaProjectionScreenSource)?.looksBlack() == true
+
+    private fun beginResumeVerification() {
+        wasInteractive = true
+        verifyingResume = true
+        captureConfirmedDead = false
+        resumeBaselineGeneration = freshness?.frameGeneration() ?: -1L
+        resumeDeadlineAt = SystemClock.elapsedRealtime() + RESUME_GRACE_MS
+        DiagnosticLog.d(TAG, "screen-off directions: screen on — verifying live capture before resuming mirror")
+    }
+
     private fun computeFrame(): ByteArray? {
-        if (RouteNavigationState.hasDestination()) {
-            // Treat like screen-off so that ending the route re-verifies the mirror before use.
-            wasInteractive = false
-            verifyingResume = false
+        if (showsRoute()) {
+            // Keep following the phone screen, so that ending the route re-verifies the mirror only
+            // if the phone was really off meanwhile (a still screen would otherwise look dead).
+            if (powerManager?.isInteractive == false) {
+                wasInteractive = false
+                verifyingResume = false
+            } else if (!wasInteractive) beginResumeVerification()
             return navigationFrame()
         }
         if (mapOnly) {
@@ -185,12 +214,7 @@ class ScreenOffGoogleMapsScreenSource(
         if (!wasInteractive) {
             // The screen just came back on. Do not trust the mirror yet — a cached frame is never
             // evidence the projection is alive. Verify a fresh capture before resuming (class doc).
-            wasInteractive = true
-            verifyingResume = true
-            captureConfirmedDead = false
-            resumeBaselineGeneration = freshness?.frameGeneration() ?: -1L
-            resumeDeadlineAt = SystemClock.elapsedRealtime() + RESUME_GRACE_MS
-            DiagnosticLog.d(TAG, "screen-off directions: screen on — verifying live capture before resuming mirror")
+            beginResumeVerification()
         }
         if (!verifyingResume && freshness?.isCaptureStopped() != true) return mirror?.latestFrame()
 
@@ -298,7 +322,30 @@ class ScreenOffGoogleMapsScreenSource(
         canvas.drawText(text, WIDTH - 12f, 20f, stripText)
     }
 
+    /** Plain mirroring has no map to fall back on; say what to do instead of freezing the last picture. */
+    private fun plainPausedFrame(): ByteArray {
+        val signature = "plain|${app.pillion.core.Language.greek}"
+        cachedScreenOffFrame?.let { if (signature == lastDirectionSignature) return it }
+        canvas.drawColor(Color.rgb(7, 10, 14))
+        canvas.drawText("PILLION", 16f, 28f, pausedLabelPaint)
+        titlePaint.textSize = 21f
+        drawWrapped(tr("Phone locked", "Το κινητό κλειδώθηκε"), 16f, 92f, WIDTH - 32f, 1, titlePaint, 26f)
+        detailPaint.textSize = 16f
+        drawWrapped(
+            tr("Unlock it and share again to bring your app back.", "Ξεκλείδωσε και επίτρεψε ξανά την κοινή χρήση για να επιστρέψει η εφαρμογή."),
+            16f, 128f, WIDTH - 32f, 3, detailPaint, 22f,
+        )
+        val encoded = ByteArrayOutputStream().use { out ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(40, 90), out)
+            out.toByteArray()
+        }
+        lastDirectionSignature = signature
+        cachedScreenOffFrame = encoded
+        return encoded
+    }
+
     private fun screenOffFrame(paused: Boolean): ByteArray {
+        if (!mapWhenLocked) return plainPausedFrame()
         val direction = GoogleMapsNavigationState.snapshot(appContext)
         val debug = GoogleMapsNavigationState.debugSnapshot()
         val debugText = debug.lines.take(3).joinToString("|")
@@ -318,7 +365,7 @@ class ScreenOffGoogleMapsScreenSource(
 
         // Paused gets the literal, actionable message up top — clear of the arrow/distance below —
         // instead of a status footer that would collide with them.
-        val label = if (paused) tr("MAP CAPTURE PAUSED — REOPEN PILLION", "ΠΑΥΣΗ ΠΡΟΒΟΛΗΣ — ΑΝΟΙΞΕ ΤΟ PILLION") else tr("PILLION • SCREEN OFF", "PILLION • ΚΛΕΙΣΤΗ ΟΘΟΝΗ")
+        val label = if (paused) tr("APP PAUSED — UNLOCK & SHARE AGAIN", "ΠΑΥΣΗ — ΞΕΚΛΕΙΔΩΣΕ ΚΑΙ ΕΠΙΤΡΕΨΕ ΞΑΝΑ") else tr("PILLION • SCREEN OFF", "PILLION • ΚΛΕΙΣΤΗ ΟΘΟΝΗ")
         canvas.drawText(label, 12f, 14f, if (paused) pausedLabelPaint else labelPaint)
 
         if (!panelDrawn && hasLiveMap) {

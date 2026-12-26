@@ -1,8 +1,10 @@
 package app.pillion
 
 import app.pillion.core.ByteChannel
+import app.pillion.core.DashSetupException
 import app.pillion.core.MirrorEngine
 import app.pillion.core.MirrorState
+import app.pillion.core.ReconnectPolicy
 import app.pillion.core.ScreenSource
 import app.pillion.core.nowMs
 import app.pillion.core.sleepMs
@@ -163,7 +165,90 @@ private class StalledHandshakeThenRecoveredChannel : ByteChannel {
     }
 }
 
+/** Authenticates on every connection, then swallows images: a link that is open but dead. */
+private class DeadLinkChannel(private val blockWrites: Boolean) : ByteChannel {
+    private val inbound =
+        NaviLiteCodec.build(6, ServiceType.ESN_UPDATE, 0, byteArrayOf()) +
+        NaviLiteCodec.build(6, ServiceType.SEC_DATA, 1, ByteArray(16) { (it + 1).toByte() })
+    @Volatile var openCount = 0
+    @Volatile private var closed = true
+    private var offset = 0
+
+    override fun open() {
+        openCount++
+        offset = 0
+        closed = false
+    }
+
+    override fun write(bytes: ByteArray) {
+        // Only the picture is this large; the handshake must get through.
+        while (blockWrites && bytes.size > 1_000 && !closed) sleepMs(5)
+        if (closed) throw RuntimeException("socket closed")
+    }
+
+    override fun read(buffer: ByteArray): Int {
+        if (offset < inbound.size) {
+            val n = minOf(buffer.size, inbound.size - offset)
+            inbound.copyInto(buffer, 0, offset, offset + n)
+            offset += n
+            return n
+        }
+        while (!closed) sleepMs(5)
+        return -1
+    }
+
+    override fun close() { closed = true }
+}
+
+private class PictureScreen : ScreenSource {
+    override fun start() {}
+    override fun latestFrame(): ByteArray = ByteArray(2_000)
+    override fun stop() {}
+}
+
+private class NotPairedChannel : ByteChannel {
+    override fun open(): Unit = throw DashSetupException("not paired")
+    override fun write(bytes: ByteArray) {}
+    override fun read(buffer: ByteArray): Int = -1
+    override fun close() {}
+}
+
 class MirrorEngineTest {
+    private fun assertReconnects(blockWrites: Boolean) {
+        val job = Job()
+        val channel = DeadLinkChannel(blockWrites)
+        val engine = MirrorEngine(channel, PictureScreen(), stallTimeoutMs = 300)
+        try {
+            engine.start(CoroutineScope(job))
+            assertTrue(awaitMirrorCondition(9_000) { channel.openCount >= 2 }, "dead link was never reopened")
+            assertFalse(engine.state.value is MirrorState.Error)
+        } finally {
+            engine.stop()
+            job.cancel()
+        }
+    }
+
+    @Test
+    fun link_that_stops_acknowledging_is_reopened() = assertReconnects(blockWrites = false)
+
+    @Test
+    fun write_that_never_returns_is_broken_off_and_reopened() = assertReconnects(blockWrites = true)
+
+    @Test
+    fun setup_problem_is_reported_even_when_waiting_for_the_bike() {
+        val job = Job()
+        val engine = MirrorEngine(NotPairedChannel(), NoScreen(), retryInitialConnection = true)
+        engine.start(CoroutineScope(job))
+        assertTrue(awaitMirrorCondition { engine.state.value is MirrorState.Error })
+        job.cancel()
+    }
+
+    @Test
+    fun reconnect_slows_down_but_never_stops() {
+        assertEquals(ReconnectPolicy.FAST_MS, ReconnectPolicy.delayMs(1))
+        assertEquals(ReconnectPolicy.SLOW_MS, ReconnectPolicy.delayMs(5_000))
+    }
+
     @Test
     fun vd_stalled_sec_data_times_out_then_reauthenticates_on_a_fresh_connection() {
         val job = Job()

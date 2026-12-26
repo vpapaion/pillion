@@ -62,6 +62,9 @@ class CaptureService : Service() {
     @Volatile private var promotionGeneration = 0L
     private var dashTarget: String? = null
     @Volatile private var stopping = false
+    private var unlockReceiver: BroadcastReceiver? = null
+    private var dimLock: PowerManager.WakeLock? = null
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         DiagnosticLog.attach(this)
@@ -71,6 +74,13 @@ class CaptureService : Service() {
         }
         if (intent?.action == ACTION_RESUME_PROJECTION) {
             resumeProjection()
+            if (engine == null) stopSelf() // the session ended while the dialog was open
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_POCKET) {
+            val source = screenOffSource
+            if (engine == null) stopSelf()
+            else if (source != null && !source.captureLost()) PocketScreen.show(this) { source.showsBlackApp() }
             return START_NOT_STICKY
         }
         if (engine != null) return START_NOT_STICKY
@@ -97,7 +107,7 @@ class CaptureService : Service() {
                 fail(tr("Check Bluetooth and location permissions.", "Έλεγξε τις άδειες Bluetooth και τοποθεσίας."))
                 return START_NOT_STICKY
             }
-            runEngine(ScreenOffGoogleMapsScreenSource(this, null, maxOf(quality, 65)), maxFps)
+            runEngine(ScreenOffGoogleMapsScreenSource(this, null, maxOf(quality, 65)), maxFps, retryInitialConnection = true)
             return START_NOT_STICKY
         }
         if (dashEnabled) {
@@ -147,12 +157,12 @@ class CaptureService : Service() {
         sessionZoom = zoomPercent
         sessionFocus = mirrorFocus
         val captureStarted = runCatching {
-            startForegroundTyped(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or locationType)
+            startForegroundTyped(MIRROR_TYPES or locationType)
         }.recoverCatching { error ->
             if (!hasLocation) throw error
             sessionLocationType = 0
             DiagnosticLog.w(TAG, "location foreground type unavailable; continuing without GPS map", error)
-            startForegroundTyped(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            startForegroundTyped(MIRROR_TYPES)
         }.isSuccess
         if (!captureStarted) {
             DiagnosticLog.e(TAG, "media projection FGS rejected — stale capture grant")
@@ -170,18 +180,18 @@ class CaptureService : Service() {
         val mirror = MediaProjectionScreenSource(this, projection, quality, zoomPercent, mirrorFocus)
         runCatching { mirror.start() }
 
-        val source: ScreenSource = if (screenOffDirectionsEnabled) {
-            DiagnosticLog.d(TAG, "screen-off directions: Bluetooth-only mode enabled")
-            ScreenOffGoogleMapsScreenSource(
-                context = this,
-                initialMirror = mirror,
-                quality = maxOf(quality, 65),
-            ).also { source ->
-                screenOffSource = source
-                source.onMirrorLost = { promptForScreenCapture() }
-            }
-        } else mirror
-        runEngine(source, maxFps)
+        // Plain mirroring needs the same recovery: it used to freeze on the last picture after a lock.
+        val source = ScreenOffGoogleMapsScreenSource(
+            context = this,
+            initialMirror = mirror,
+            quality = maxOf(quality, 65),
+            mapWhenLocked = screenOffDirectionsEnabled,
+        )
+        screenOffSource = source
+        source.onMirrorLost = { onCaptureLost() }
+        registerUnlockReceiver()
+        acquireDimLock()
+        runEngine(source, maxFps, retryInitialConnection = true)
     }
 
     private fun startDashSession(quality: Int, fps: Int, resolution: DashResolution, component: String?, dpi: Int, margins: DashMargins, marginColor: DashMarginColor) {
@@ -213,13 +223,26 @@ class CaptureService : Service() {
                 }
                 .onFailure {
                     if (!stopping) {
-                        Log.e(TAG, "VD helper failed", it)
-                        fail(it.message ?: tr("VD helper unavailable", "Η βοηθητική υπηρεσία δεν είναι διαθέσιμη"))
+                        // Do not end a working Bluetooth session over this: show Pillion's own map.
+                        DiagnosticLog.e(TAG, "dash helper unavailable; showing the GPS map instead", it)
+                        useMapInsteadOfHelper(modeSource, quality)
                     }
                 }
         }
     }
 
+
+    private fun useMapInsteadOfHelper(target: DashModeScreenSource, quality: Int) = main.post {
+        if (stopping) return@post
+        // Allowed while Pillion is visible; without it the map still draws, but not with the phone locked.
+        runCatching {
+            startForegroundTyped(ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        }.onFailure { DiagnosticLog.w(TAG, "GPS map fallback: no location while locked", it) }
+        target.useFallback(ScreenOffGoogleMapsScreenSource(this, null, quality))
+        updateNotification(tr("App-on-dash needs setup again. Showing the GPS map.",
+            "Η ανεξάρτητη οθόνη χρειάζεται ξανά ρύθμιση. Εμφανίζεται ο χάρτης GPS."))
+    }
 
     /**
      * v40's phone power/keyguard state machine.  A real POWER press during an
@@ -321,8 +344,9 @@ class CaptureService : Service() {
             mirror.state.collect { state ->
                 _state.value = state
                 when (state) {
-                    is MirrorState.Streaming -> updateNotification(tr("Streaming — ${state.kbPerFrame} KB/frame", "Μετάδοση — ${state.kbPerFrame} KB/καρέ"))
+                    is MirrorState.Streaming -> updateNotification(tr("Streaming to the dash", "Μετάδοση στο καντράν"))
                     MirrorState.Connecting -> updateNotification(tr("Connecting to dash…", "Σύνδεση με το καντράν…"))
+                    MirrorState.Reconnecting -> updateNotification(tr("Waiting for the bike…", "Αναμονή για τη μηχανή…"))
                     is MirrorState.Error -> { updateNotification(state.message); stopSelf() }
                     else -> {}
                 }
@@ -349,6 +373,10 @@ class CaptureService : Service() {
         stopping = true
         screenOffSource = null
         screenReceiver?.let { runCatching { unregisterReceiver(it) } }
+        unlockReceiver?.let { runCatching { unregisterReceiver(it) } }
+        PocketScreen.hide(this)
+        _captureLost.value = false
+        runCatching { getSystemService(NotificationManager::class.java).cancel(RESUME_NOTIF_ID) }
         if (dashEnabled) DashHelper.stopWatchdog()
         engine?.stop()
         scope.cancel()
@@ -372,11 +400,70 @@ class CaptureService : Service() {
     private fun releaseWakeLock() {
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
+        releaseDimLock()
+    }
+
+    /**
+     * The screen timeout locks the phone, and locking ends the share. Hold the screen on (dimmed)
+     * while an app is being shared; the power button still turns it off.
+     */
+    @Suppress("DEPRECATION") // still honoured, and the only option without a visible window
+    private fun acquireDimLock() {
+        if (dimLock?.isHeld == true) return
+        dimLock = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "pillion:screen").apply {
+                setReferenceCounted(false)
+                acquire(MAX_SESSION_MS)
+            }
+    }
+
+    private fun releaseDimLock() {
+        dimLock?.let { if (it.isHeld) it.release() }
+        dimLock = null
+    }
+
+    /** Follows lock/unlock for mirror sessions, independently of whether frames are being sent. */
+    private fun registerUnlockReceiver() {
+        if (unlockReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                when (intent.action) {
+                    Intent.ACTION_SCREEN_OFF -> PocketScreen.hide(this@CaptureService)
+                    // Give Android a moment to finish unlocking before asking.
+                    Intent.ACTION_USER_PRESENT -> main.postDelayed({
+                        if (!stopping && screenOffSource?.captureLost() == true) onCaptureLost()
+                    }, 400L)
+                }
+            }
+        }
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+            registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+        else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(receiver, filter)
+        }
+        unlockReceiver = receiver
+    }
+
+    /**
+     * The share is gone. Asking on the lock screen is useless (Android revokes such a grant and the
+     * dialog hides behind the keyguard), so wait for the unlock; it asks again at every unlock until
+     * the app is back. Skipped while Pillion's own route is on the dash.
+     */
+    private fun onCaptureLost() = main.post {
+        if (stopping || screenOffSource?.captureLost() != true) return@post
+        PocketScreen.hide(this)
+        releaseDimLock()
+        _captureLost.value = true
+        if (isKeyguardLockedNow() || screenOffSource?.showsRoute() == true) return@post
+        if (claimPrompt()) promptForScreenCapture()
     }
 
     /** Foreground with the right service type: mediaProjection for mirror, connectedDevice for dash. */
     private fun startForegroundTyped(type: Int) {
         val notification = buildNotification(tr("Connecting to dash…", "Σύνδεση με το καντράν…"))
+        lastNotification = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIF_ID, notification, type)
         } else {
@@ -426,9 +513,9 @@ class CaptureService : Service() {
         }
         // Android 14+: a new consent must be paired with (re)entering the mediaProjection FGS type.
         val ok = runCatching {
-            startForegroundTyped(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or sessionLocationType)
+            startForegroundTyped(MIRROR_TYPES or sessionLocationType)
         }.recoverCatching {
-            startForegroundTyped(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            startForegroundTyped(MIRROR_TYPES)
         }.isSuccess
         if (!ok) {
             DiagnosticLog.e(TAG, "re-grant: mediaProjection foreground type rejected")
@@ -448,6 +535,8 @@ class CaptureService : Service() {
             return
         }
         source.replaceMirror(mirror)
+        _captureLost.value = false
+        acquireDimLock()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             runCatching { getSystemService(NotificationManager::class.java).cancel(RESUME_NOTIF_ID) }
         }
@@ -463,6 +552,20 @@ class CaptureService : Service() {
                 .setContentTitle(tr("Pillion — mirroring to dash", "Pillion — προβολή στο καντράν"))
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_menu_share)
+                .apply {
+                    if (screenOffSource != null && PocketScreen.supported() && !_captureLost.value) addAction(action(
+                        tr("Black screen", "Μαύρη οθόνη"),
+                        PendingIntent.getActivity(this@CaptureService, 8,
+                            Intent(this@CaptureService, PocketActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+                    ))
+                    addAction(action(
+                        tr("Stop", "Διακοπή"),
+                        PendingIntent.getService(this@CaptureService, 9,
+                            Intent(this@CaptureService, CaptureService::class.java).setAction(ACTION_STOP),
+                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+                    ))
+                }
                 .build()
         } else {
             @Suppress("DEPRECATION")
@@ -474,7 +577,17 @@ class CaptureService : Service() {
         }
     }
 
+    private fun action(title: String, intent: PendingIntent) = Notification.Action.Builder(
+        android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_menu_view), title, intent,
+    ).build()
+
+    private var lastNotification: Any? = null
+
     private fun updateNotification(text: String) {
+        // Re-posting every second made the notification's buttons hard to hit.
+        val content = Triple(text, _captureLost.value, app.pillion.core.Language.greek)
+        if (content == lastNotification) return
+        lastNotification = content
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getSystemService(NotificationManager::class.java).notify(NOTIF_ID, buildNotification(text))
         }
@@ -487,10 +600,31 @@ class CaptureService : Service() {
         const val ACTION_RESUME_PROJECTION = "app.pillion.action.RESUME_PROJECTION"
         private const val CHANNEL_ID = "pillion"
         private const val TAG = "Pillion"
-        private const val MAX_SESSION_MS = 3L * 60 * 60 * 1000 // 3h safety cap
+        private const val MAX_SESSION_MS = 16L * 60 * 60 * 1000 // a long touring day
         private const val PROMOTE_GRACE_MS = 2500L
 
         const val ACTION_STOP = "app.pillion.action.STOP"
+        const val ACTION_POCKET = "app.pillion.action.POCKET"
+        /** connectedDevice keeps the Bluetooth session legitimate after the share itself has ended. */
+        private const val MIRROR_TYPES = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        private const val PROMPT_GAP_MS = 4_000L
+        @Volatile private var lastPromptAt = 0L
+
+        /** One dialog at a time: unlock, the frame loop and opening Pillion can all ask at once. */
+        fun claimPrompt(): Boolean = synchronized(this) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (lastPromptAt != 0L && now - lastPromptAt < PROMPT_GAP_MS) return false
+            lastPromptAt = now
+            true
+        }
+
+        /** Restarts the gap, so returning to Pillion after "Cancel" does not ask straight away. */
+        fun promptClosed() { lastPromptAt = android.os.SystemClock.elapsedRealtime() }
+
+        private val _captureLost = MutableStateFlow(false)
+        /** The session runs but the shared app is gone until screen sharing is granted again. */
+        val captureLost: StateFlow<Boolean> = _captureLost.asStateFlow()
         const val EXTRA_MAP_ONLY = "mapOnly"
         const val EXTRA_QUALITY = "quality"
         const val EXTRA_MAX_FPS = "maxFps"
