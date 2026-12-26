@@ -42,6 +42,8 @@ fun App(
     onExportDiagnosticLog: () -> Unit = {},
     onOpenRoutePlanner: (() -> Unit)? = null,
     onOpenPhone: (() -> Unit)? = null,
+    onResumeCapture: (() -> Unit)? = null,
+    onBlackScreen: (() -> Unit)? = null,
 ) {
     var themeMode by remember { mutableStateOf(settingsStore?.themeMode() ?: ThemeMode.SYSTEM) }
     PillionTheme(themeMode) {
@@ -178,6 +180,8 @@ fun App(
                 onOpenRoutePlanner = if (dashEnabled && !profile.requiresUsb) null else onOpenRoutePlanner,
                 onOpenPhone = onOpenPhone,
                 dedicated = dashEnabled && !profile.requiresUsb,
+                onResumeCapture = onResumeCapture,
+                onBlackScreen = onBlackScreen,
             )
         }
 

@@ -4,6 +4,9 @@ package app.pillion.core
 sealed interface MirrorState {
     data object Idle : MirrorState
     data object Connecting : MirrorState
+
+    /** The link dropped (or the bike is not on yet); the engine keeps retrying by itself. */
+    data object Reconnecting : MirrorState
     data class Streaming(val fps: Double, val kbPerFrame: Int) : MirrorState
 
     /**

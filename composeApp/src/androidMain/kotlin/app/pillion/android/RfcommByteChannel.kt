@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothSocket
 import android.util.Log
 import app.pillion.core.ByteChannel
+import app.pillion.core.DashSetupException
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.IOException
@@ -26,7 +27,10 @@ class RfcommByteChannel : ByteChannel {
     @SuppressLint("MissingPermission") // BLUETOOTH_CONNECT is requested by the Activity before start
     override fun open() {
         cancelled = false // a new open() after the engine's retry cleanup is a fresh attempt
-        val adapter = BluetoothAdapter.getDefaultAdapter() ?: error(tr("no Bluetooth adapter", "Δεν υπάρχει προσαρμογέας Bluetooth"))
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+            ?: throw DashSetupException(tr("no Bluetooth adapter", "Δεν υπάρχει προσαρμογέας Bluetooth"))
+        // With Bluetooth off bondedDevices is empty, which used to be reported as "not paired".
+        if (!adapter.isEnabled) throw DashSetupException(tr("Turn on Bluetooth", "Ενεργοποίησε το Bluetooth"))
         // A phone may be paired with several "CCU" dashes at once — a real bike (e.g. YCCU_<serial>)
         // AND a dev emulator (YCCU-dev / YCCU-test). Picking just the first match dialed the wrong one
         // (the emulator) and timed out while the bike sat ignored. So try each candidate, real bikes
@@ -34,7 +38,7 @@ class RfcommByteChannel : ByteChannel {
         val candidates = adapter.bondedDevices
             .filter { d -> d.name?.let { it.startsWith("YCCU") || it.contains("CCU") } == true }
             .sortedBy { d -> val n = d.name?.lowercase().orEmpty(); if ("dev" in n || "test" in n) 1 else 0 }
-        if (candidates.isEmpty()) error(tr("dash (YCCU…) is not paired", "Δεν έχει γίνει σύζευξη με το καντράν (YCCU)"))
+        if (candidates.isEmpty()) throw DashSetupException(tr("dash (YCCU…) is not paired", "Δεν έχει γίνει σύζευξη με το καντράν (YCCU)"))
         // cancelDiscovery() needs BLUETOOTH_SCAN on Android 12+; it's only a connect-speed
         // optimization (nothing is discovering here), so ignore it if the permission is absent.
         runCatching { adapter.cancelDiscovery() }

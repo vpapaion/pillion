@@ -31,6 +31,8 @@ class MirrorEngine(
     private val imageType: Int = 3, // NAVIGATION_EXPANDED
     // VD can start before the bike is powered on; MediaProjection keeps fail-fast semantics.
     private val retryInitialConnection: Boolean = false,
+    /** A link that acknowledges nothing for this long is dead even if the socket still looks open. */
+    private val stallTimeoutMs: Long = 10_000L,
 ) {
     private val _state = MutableStateFlow<MirrorState>(MirrorState.Idle)
     val state: StateFlow<MirrorState> = _state.asStateFlow()
@@ -40,6 +42,9 @@ class MirrorEngine(
     @Volatile private var running = false
     @Volatile private var lastFrameKb = 0
     private var seq = 1
+    /** When the blocking socket write in progress began, or 0 when none is. */
+    @Volatile private var writeStartedAt = 0L
+    private var failures = 0
 
     fun start(scope: CoroutineScope) {
         if (job != null) return
@@ -59,7 +64,7 @@ class MirrorEngine(
                 var initialFailures = 0
                 while (running) {
                     try {
-                        _state.value = MirrorState.Connecting
+                        _state.value = if (failures > 0) MirrorState.Reconnecting else MirrorState.Connecting
                         if (!running) break
                         Logger.d("session: connecting transport")
                         channel.open()
@@ -81,9 +86,11 @@ class MirrorEngine(
                         streamLoop(reader)
                     } catch (t: Throwable) {
                         if (!running) break
-                        if (!connectedOnce && !retryInitialConnection) {
-                            throw t // normal mirror: first failure remains fatal
+                        if (!connectedOnce && (t is DashSetupException || !retryInitialConnection)) {
+                            throw t // nothing to wait for: tell the rider now
                         }
+                        failures++
+                        _state.value = MirrorState.Reconnecting
                         if (!connectedOnce) {
                             initialFailures++
                             // An unpowered bike is expected in VD mode. Log the transition once,
@@ -92,11 +99,11 @@ class MirrorEngine(
                                 Logger.d("session: waiting for CCU (initial attempt $initialFailures failed: ${t::class.simpleName})")
                             }
                         } else {
-                            Logger.e("session dropped; reconnecting in ${RECONNECT_DELAY_MS}ms", t)
+                            Logger.e("session dropped; reconnecting in ${ReconnectPolicy.delayMs(failures)}ms", t)
                         }
                         runCatching { channel.close() }
                         // Stop must end a pending initial-connect wait without a long join.
-                        var remaining = RECONNECT_DELAY_MS
+                        var remaining = ReconnectPolicy.delayMs(failures)
                         while (running && remaining > 0) {
                             val step = minOf(100L, remaining)
                             sleepMs(step)
@@ -155,6 +162,19 @@ class MirrorEngine(
                 incomingFrames.close()
             }
         }
+        // An RFCOMM write has no timeout: when the radio link dies quietly it can block for minutes with
+        // the last picture frozen on the dash. Closing the channel turns that into a normal reconnect.
+        val writeWatchdog = launch(Dispatchers.Default) {
+            while (isActive) {
+                delay(minOf(1_000L, stallTimeoutMs))
+                val since = writeStartedAt
+                if (since != 0L && nowMs() - since > stallTimeoutMs) {
+                    Logger.e("session: WRITE_STALLED for ${stallTimeoutMs}ms; dropping the link")
+                    runCatching { channel.close() }
+                    break
+                }
+            }
+        }
         try {
         // Stop-and-wait: send the freshest frame, then block on its IMAGE_ACK before sending the
         // next, so exactly one frame is ever on the link. A sliding window (sending N+1 before N's
@@ -167,6 +187,7 @@ class MirrorEngine(
         var ackMsTotal = 0L
         var ackMsMax = 0L
         var consecutiveTimeouts = 0
+        var lastAckAt = nowMs()
         while (running) {
             val jpeg = screen.latestFrame()
             if (jpeg == null) {
@@ -174,6 +195,7 @@ class MirrorEngine(
                     Logger.d("session: waiting for first screen frame")
                     waitedForFrame = true
                 }
+                lastAckAt = nowMs() // nothing was sent, so silence is not a stall
                 sleepMs(15)
                 continue
             }
@@ -201,8 +223,14 @@ class MirrorEngine(
                 if (consecutiveTimeouts == 1 || consecutiveTimeouts % 10 == 0) {
                     Logger.e("session: IMAGE_ACK_TIMEOUT seq=$sentSeq after ${ACK_TIMEOUT_MS}ms (consecutive=$consecutiveTimeouts)")
                 }
+                // One slow image is not worth a reconnect, but a dash that answers nothing at all is.
+                if (nowMs() - lastAckAt >= stallTimeoutMs) {
+                    throw IllegalStateException("no IMAGE_ACK for ${stallTimeoutMs}ms")
+                }
                 continue // Send the freshest image without reopening a healthy RFCOMM link.
             }
+            lastAckAt = nowMs()
+            failures = 0
             if (consecutiveTimeouts > 0) {
                 Logger.d("session: IMAGE_ACK recovered seq=$sentSeq after $consecutiveTimeouts timeout(s)")
                 consecutiveTimeouts = 0
@@ -225,6 +253,8 @@ class MirrorEngine(
         } finally {
             // Closing the transport is essential: cancelling a coroutine alone cannot unblock
             // a socket InputStream.read() on all Android Bluetooth implementations.
+            writeStartedAt = 0L
+            writeWatchdog.cancel()
             runCatching { channel.close() }
             receiver.cancel()
             incomingFrames.cancel()
@@ -244,12 +274,15 @@ class MirrorEngine(
         payload[2] = ((seq ushr 8) and 0xff).toByte()
         jpeg.copyInto(payload, 3)
         seq++
-        channel.write(NaviLiteCodec.build(FRAME_TYPE_PHONE, ServiceType.IMAGE, PDT_POINTER, payload))
+        writeStartedAt = nowMs()
+        try {
+            channel.write(NaviLiteCodec.build(FRAME_TYPE_PHONE, ServiceType.IMAGE, PDT_POINTER, payload))
+        } finally {
+            writeStartedAt = 0L
+        }
     }
 
     private companion object {
-        /** Wait between a dropped link and a reconnect attempt (the dash needs a moment to settle). */
-        const val RECONNECT_DELAY_MS = 1500L
         const val HANDSHAKE_TIMEOUT_MS = 5000L
         const val ACK_TIMEOUT_MS = 2000L
     }

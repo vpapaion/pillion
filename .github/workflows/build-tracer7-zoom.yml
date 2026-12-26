@@ -1,4 +1,4 @@
-name: Build Pillion Tracer7 Bilingual APK
+name: Build Pillion Tracer7 APK
 
 on:
   workflow_dispatch:
@@ -7,12 +7,13 @@ on:
       - agent/tracer7-display-zoom
       - agent/tracer7-standalone-live-map
       - agent/tracer7-bilingual
+      - agent/tracer7-reliable
   pull_request:
     branches:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android:
@@ -59,11 +60,11 @@ jobs:
           ./gradlew --stacktrace :composeApp:testDebugUnitTest :composeApp:assembleDebug
 
       - name: Name APK
-        run: cp composeApp/build/outputs/apk/debug/composeApp-debug.apk Pillion-Zoom-Tracer7-Bilingual-0.4.2.apk
+        run: cp composeApp/build/outputs/apk/debug/composeApp-debug.apk Pillion-Tracer7-0.5.0.apk
 
       - name: Check APK and tests
         run: |
-          APK=Pillion-Zoom-Tracer7-Bilingual-0.4.2.apk
+          APK=Pillion-Tracer7-0.5.0.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep '^package:'
           sha256sum "$APK"
@@ -77,7 +78,21 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Pillion-Zoom-Tracer7-Bilingual-0.4.2
-          path: Pillion-Zoom-Tracer7-Bilingual-0.4.2.apk
+          name: Pillion-Tracer7-0.5.0
+          path: Pillion-Tracer7-0.5.0.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish direct-download release
+        if: github.event_name == 'push' && github.ref_name == 'agent/tracer7-reliable'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=v0.5.0-tracer7
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Pillion-Tracer7-0.5.0.apk --clobber
+          else
+            gh release create "$TAG" Pillion-Tracer7-0.5.0.apk --target "$GITHUB_SHA" --prerelease \
+              --title "Pillion Tracer 7 0.5.0 (test build)" \
+              --notes "Black screen instead of locking keeps a shared app on the dash (Android 14+, share a single app). Asks to share again at every unlock and when Pillion is opened. Waits for the bike, reopens dead Bluetooth links, 16 h sessions. Not yet verified on a motorcycle. Uninstall older test builds first."
+          fi

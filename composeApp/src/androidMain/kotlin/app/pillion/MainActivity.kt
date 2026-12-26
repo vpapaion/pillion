@@ -11,6 +11,9 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.FileProvider
 import app.pillion.android.AndroidMirrorController
 import app.pillion.android.AndroidSettingsStore
@@ -82,6 +85,20 @@ class MainActivity : ComponentActivity() {
             }.values.all { it }) launchSession()
     }
 
+    /** One permission: the black screen, and opening the share dialog by itself after unlock. */
+    private val needsOverlay = mutableStateOf(false)
+
+    /** Opening Pillion is what riders try first when the app is gone from the dash, so make it work. */
+    override fun onResume() {
+        super.onResume()
+        needsOverlay.value = app.pillion.android.PocketScreen.supported() && !app.pillion.android.PocketScreen.allowed(this)
+        if (CaptureService.captureLost.value && CaptureService.claimPrompt()) resumeCapture()
+    }
+
+    private fun resumeCapture() {
+        startActivity(Intent(this, app.pillion.android.ProjectionResumeActivity::class.java))
+    }
+
     private var dashSetup: app.pillion.android.AndroidDashSetup? = null
 
     override fun onDestroy() {
@@ -104,6 +121,7 @@ class MainActivity : ComponentActivity() {
         } else null
         dashSetup = dash
         setContent {
+            val captureLost by CaptureService.captureLost.collectAsState()
             App(
                 controllerFor = ::controllerFor,
                 updateChecker = updateChecker,
@@ -113,6 +131,10 @@ class MainActivity : ComponentActivity() {
                 onOpenNotificationAccess = ::openNotificationAccessSettings,
                 onExportDiagnosticLog = ::exportDiagnosticLog,
                 onOpenPhone = { startActivity(Intent(this, app.pillion.android.PhoneActivity::class.java)) },
+                onResumeCapture = if (captureLost) ::resumeCapture else null,
+                onBlackScreen = if (needsOverlay.value) ({
+                    startActivity(Intent(this, app.pillion.android.PocketActivity::class.java))
+                }) else null,
                 onOpenRoutePlanner = {
                     startActivity(Intent(this, app.pillion.android.nav.RoutePlannerActivity::class.java))
                 },

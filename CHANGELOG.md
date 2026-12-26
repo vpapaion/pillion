@@ -6,6 +6,23 @@ All notable changes to Pillion are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0-tracer7] - 2026-12-26
+
+### Added
+- **Black screen.** Covers the phone instead of locking it, so a shared app stays on the dash. Needs
+  Android 14+ and "A single app" sharing. Hold the screen to return.
+- Waiting-for-the-bike state, Stop button in the notification.
+
+### Fixed
+- Sharing is asked for again at every unlock and on opening Pillion, not once on the lock screen.
+- Plain mirroring recovers after a lock too; it used to freeze on the last picture.
+- A still screen no longer looks like a paused capture after sharing again.
+- A link that stops answering, or a blocked write, is reopened after 10 s (idea: HikeAndMap/pillion).
+- Every mode waits for the bike; "not paired" and "Bluetooth off" are still reported at once.
+- The CPU wake lock lasts 16 h (was 3 h); the screen timeout no longer locks the phone while sharing.
+- If the dedicated-display helper cannot start, the GPS map is shown instead of ending the session.
+- Wake a sleeping phone before creating the dedicated display (alexandrevega/pillion#27, @waiasu).
+
 ## [0.2.0-alpha] - 2026-06-28
 
 Second alpha. iOS joins Android, and a SOLID head-unit architecture lands so the app can drive more than
