@@ -1,0 +1,42 @@
+name: Virtual bike
+# Runs the published test build against a simulated control unit.
+on:
+  workflow_dispatch:
+  push:
+    branches: [agent/tracer7-synodos]
+    paths: [tools/virtual_bike.py, .github/workflows/virtual-bike.yml]
+permissions:
+  contents: write
+jobs:
+  bike:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v0.6.2-tracer7 -p '*.apk' -D apk && pip install bumble
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -packet-streamer-endpoint default
+          script: python3 -u tools/virtual_bike.py
+      - name: Keep the pictures in their own branch
+        if: always()
+        run: |
+          mkdir -p /tmp/shots && cp screenshots/* /tmp/shots/ && cd /tmp/shots
+          git init -q -b agent/virtual-bike-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Virtual bike run of $GITHUB_SHA"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" agent/virtual-bike-screenshots
