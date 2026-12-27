@@ -1,7 +1,12 @@
 package app.pillion.android
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.util.Log
+import androidx.core.content.FileProvider
+import app.pillion.core.AppInfo
+import app.pillion.core.tr
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -47,6 +52,20 @@ object DiagnosticLog {
     fun logFile(context: Context): File {
         attach(context)
         return file ?: File(context.applicationContext.filesDir, FILE_NAME)
+    }
+
+    /** Offers the log through Android's share sheet. */
+    fun share(activity: Activity) {
+        runCatching {
+            val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", logFile(activity))
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, tr("Synodos diagnostic log (${AppInfo.VERSION})", "Διαγνωστικά Synodos (${AppInfo.VERSION})"))
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            activity.startActivity(Intent.createChooser(intent, tr("Share Synodos diagnostic log", "Κοινοποίηση διαγνωστικών Synodos")))
+        }.onFailure { w("Pillion", "sharing the log failed", it) }
     }
 
     private fun write(level: String, tag: String, msg: String, error: Throwable?) {

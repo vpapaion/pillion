@@ -6,6 +6,19 @@ All notable changes to Pillion are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.2-tracer7] - 2026-12-27
+
+### Fixed
+- **Bike screens could not connect.** The control unit dials the phone over classic Bluetooth first, sends its ID
+  and code there, and only then accepts the Bluetooth LE link. The app never listened for it. It now does, so no
+  code has to be found or typed. Order and tolerance of the later steps follow what
+  [YammiC](https://github.com/C0Newb/YammiC) documents for a real unit (written anew, no code copied).
+- Searching keeps working with the phone's screen off.
+
+### Added
+- The setup screen shows each connection step and why the last attempt ended, and can share the log.
+- The bike shows a short "Phone connected" message when the link is up.
+
 ## [0.6.1-tracer7] - 2026-12-27
 
 ### Changed

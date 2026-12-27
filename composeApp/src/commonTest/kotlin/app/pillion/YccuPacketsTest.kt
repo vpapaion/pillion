@@ -81,7 +81,7 @@ class YccuPacketsTest {
     }
 
     @Test fun failedStatesAreNotRunning() {
-        assertFalse(BikeLinkState.CODE_NEEDED.running)
+        assertFalse(BikeLinkState.WRONG_CODE.running)
         assertFalse(BikeLinkState.OFF.running)
         assertTrue(BikeLinkState.SEARCHING.running)
         assertTrue(BikeLinkState.CONNECTED.running)
