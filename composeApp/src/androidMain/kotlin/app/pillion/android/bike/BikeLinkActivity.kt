@@ -23,7 +23,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.pillion.android.AndroidSettingsStore
+import app.pillion.android.DiagnosticLog
 import app.pillion.core.bike.BikeLinkState
 import app.pillion.core.bike.PairingCode
 import app.pillion.core.tr
@@ -64,7 +67,7 @@ class BikeLinkActivity : ComponentActivity() {
     private var message by mutableStateOf<String?>(null)
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (BikeLinkStore.missing(this).isEmpty()) connect()
+        if (BikeLinkStore.missing(this).isEmpty()) { refreshBike(); if (bikeName != null || useCode) connect() }
         else message = tr("Allow Bluetooth access so the bike can be found.", "Επίτρεψε την πρόσβαση Bluetooth για να βρεθεί η μηχανή.")
     }
 
@@ -72,12 +75,14 @@ class BikeLinkActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) // the code must not reach the dash or screenshots
         val code = store.code
-        saved = code != null
+        saved = code != null && !store.fromBike
         useCode = saved
-        ccuId = code?.ccuId ?: store.pairedBikeId().orEmpty()
-        passkey = code?.passkey.orEmpty()
+        if (saved) { ccuId = code?.ccuId.orEmpty(); passkey = code?.passkey.orEmpty() }
+        else ccuId = store.pairedBikeId().orEmpty()
         val theme = AndroidSettingsStore(this).themeMode()
         setContent { PillionTheme(theme) { Screen() } }
+        // Asked once, together, on arrival: without it not even the paired bike's name can be read.
+        if (savedInstanceState == null && BikeLinkStore.missing(this).isNotEmpty()) askOrConnect()
     }
 
     override fun onResume() {
@@ -137,7 +142,7 @@ class BikeLinkActivity : ComponentActivity() {
             store.code = code
             saved = true
         } else {
-            store.code = null
+            if (!store.fromBike) store.code = null
             saved = false
             if (bikeName == null) {
                 message = tr("No paired bike was found. Pair it first, as described above.", "Δεν βρέθηκε συζευγμένη μηχανή. Κάνε πρώτα σύζευξη, όπως περιγράφεται παραπάνω.")
@@ -166,6 +171,7 @@ class BikeLinkActivity : ComponentActivity() {
     @Composable
     private fun Screen() {
         val state by BikeLinkService.state.collectAsState()
+        val progress by BikeLinkService.progress.collectAsState()
         val on = state.running
         var answering by remember {
             mutableStateOf(Build.VERSION.SDK_INT >= 26 &&
@@ -184,15 +190,20 @@ class BikeLinkActivity : ComponentActivity() {
 
             InfoCard(highlight = state == BikeLinkState.CONNECTED, warning = state.failed) {
                 Text(state.label(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                if (state == BikeLinkState.SEARCHING) Text(tr(
-                    "Turn the bike on. If the Yamaha app is connected, disconnect it first: the bike accepts one app at a time.",
-                    "Άναψε τη μηχανή. Αν είναι συνδεδεμένη η εφαρμογή της Yamaha, αποσύνδεσέ την πρώτα: η μηχανή δέχεται μία εφαρμογή κάθε φορά."),
-                    style = MaterialTheme.typography.bodySmall)
+                if (on && state != BikeLinkState.BLUETOOTH_OFF) {
+                    Step(progress.listening, tr("The phone is ready for the bike", "Το κινητό είναι έτοιμο για τη μηχανή"))
+                    Step(progress.introduced, tr("The bike sent its details", "Η μηχανή έστειλε τα στοιχεία της"))
+                    Step(progress.connected, tr("Bluetooth connection", "Σύνδεση Bluetooth"))
+                    Step(progress.accepted, tr("The bike accepted the phone", "Η μηχανή δέχτηκε το κινητό"))
+                    progress.problem?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    if (!progress.accepted) Text(tr(
+                        "Close the Yamaha app completely, then turn the bike off, wait 20 seconds and turn it on again with this screen open.",
+                        "Κλείσε τελείως την εφαρμογή της Yamaha. Μετά σβήσε τη μηχανή, περίμενε 20 δευτερόλεπτα και άναψέ την ξανά με αυτή την οθόνη ανοιχτή."),
+                        style = MaterialTheme.typography.bodySmall)
+                }
                 val advice = when (state) {
-                    BikeLinkState.CODE_NEEDED -> tr("Close the Yamaha app completely and try again. If it still refuses, share the diagnostic log from Settings: it shows what the bike answered.",
-                        "Κλείσε τελείως την εφαρμογή της Yamaha και δοκίμασε ξανά. Αν αρνηθεί πάλι, κοινοποίησε το αρχείο καταγραφής από τις Ρυθμίσεις: δείχνει τι απάντησε η μηχανή.")
-                    BikeLinkState.UNSUPPORTED -> tr("Share the diagnostic log from Settings: it shows which link your bike offers.",
-                        "Κοινοποίησε το αρχείο καταγραφής από τις Ρυθμίσεις: δείχνει ποια σύνδεση προσφέρει η μηχανή σου.")
+                    BikeLinkState.UNSUPPORTED -> tr("Share the log below: it shows which link your bike offers.",
+                        "Κοινοποίησε το αρχείο καταγραφής πιο κάτω: δείχνει ποια σύνδεση προσφέρει η μηχανή σου.")
                     BikeLinkState.NOT_PAIRED -> tr("Select Discovery Mode on the bike and tap Connect again. You have 30 seconds to confirm the number.",
                         "Επίλεξε «Discovery Mode» στη μηχανή και πάτησε ξανά «Σύνδεση». Έχεις 30 δευτερόλεπτα για να επιβεβαιώσεις τον αριθμό.")
                     else -> null
@@ -222,6 +233,7 @@ class BikeLinkActivity : ComponentActivity() {
                         else tr("I have the bike's QR or code", "Έχω QR ή κωδικό της μηχανής"))
                 }
             }
+            TextButton(onClick = { DiagnosticLog.share(this@BikeLinkActivity) }) { Text(tr("Share the log", "Κοινοποίηση αρχείου καταγραφής")) }
             message?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
 
             if (Build.VERSION.SDK_INT >= 26 && !answering) InfoCard {
@@ -237,6 +249,16 @@ class BikeLinkActivity : ComponentActivity() {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (saved && !on) TextButton(onClick = ::forget) { Text(tr("Forget the code", "Διαγραφή κωδικού")) }
             Spacer(Modifier.height(8.dp))
+        }
+    }
+
+    @Composable
+    private fun Step(done: Boolean, text: String) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                contentDescription = if (done) tr("Done", "Έγινε") else tr("Waiting", "Σε αναμονή"),
+                tint = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium)
         }
     }
 

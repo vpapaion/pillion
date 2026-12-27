@@ -2,7 +2,7 @@ package app.pillion.core.bike
 
 /** What the bike asks for before it accepts a phone: its own 14-character ID and a 6-character code. */
 internal data class PairingCode(val ccuId: String, val passkey: String) {
-    val valid get() = isId(ccuId) && isPasskey(passkey)
+    val valid get() = ccuId.length == ID_LENGTH && passkey.length == PASSKEY_LENGTH && (ccuId + passkey).all { it in '!'..'~' }
 
     /** Never print the code: diagnostic logs get shared. */
     override fun toString() = "PairingCode(…${ccuId.takeLast(4)})"

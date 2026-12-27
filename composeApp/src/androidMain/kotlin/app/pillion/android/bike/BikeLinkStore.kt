@@ -15,7 +15,15 @@ internal class BikeLinkStore(private val context: Context) {
 
     var code: PairingCode?
         get() = PairingCode(prefs.getString("id", "").orEmpty(), prefs.getString("passkey", "").orEmpty()).takeIf { it.valid }
-        set(value) = prefs.edit().putString("id", value?.ccuId).putString("passkey", value?.passkey).apply()
+        set(value) = prefs.edit().putString("id", value?.ccuId).putString("passkey", value?.passkey).putBoolean("fromBike", false).apply()
+
+    /** The bike sent the code itself; the rider never has to see or type it. */
+    val fromBike get() = prefs.getBoolean("fromBike", false) && code != null
+
+    fun saveFromBike(value: PairingCode) {
+        code = value
+        prefs.edit().putBoolean("fromBike", true).apply()
+    }
 
     var enabled: Boolean
         get() = prefs.getBoolean("enabled", false)

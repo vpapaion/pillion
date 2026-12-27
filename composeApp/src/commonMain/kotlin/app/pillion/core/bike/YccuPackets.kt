@@ -60,9 +60,9 @@ internal object YccuPackets {
     fun updateNotification(requestId: Int, id: Int) = message(0x0011) { byte(requestId); int32(id) }
     fun removeNotification(requestId: Int, id: Int) = message(0x0012) { byte(requestId); int32(id) }
 
-    /** Which kinds of alert the bike should expect: calls, missed calls and "social" messages. */
+    /** Which kinds of alert the bike should expect: other, calls, missed calls and "social" messages. */
     fun alertKinds(calls: Boolean, messages: Boolean) = message(0x0128) {
-        for (kind in 0 until 12) byte(if ((calls && kind in 1..2) || (messages && kind == 4)) 1 else 0)
+        for (kind in 0 until 12) byte(if (kind == 0 || (calls && kind in 1..2) || (messages && kind == 4)) 1 else 0)
     }
 
     fun headset(connected: Boolean) = message(0x011C) { byte(if (connected) 1 else 0) }

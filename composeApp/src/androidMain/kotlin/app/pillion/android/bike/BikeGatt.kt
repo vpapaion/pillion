@@ -9,6 +9,7 @@ import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothProfile
 import android.content.Context
 import app.pillion.android.DiagnosticLog
+import app.pillion.core.bike.BikePort
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
@@ -17,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The bike is reachable but does not offer the known phone service. */
 internal class UnsupportedBikeException : IOException("phone service not found")
@@ -27,7 +29,7 @@ internal class UnsupportedBikeException : IOException("phone service not found")
  */
 @SuppressLint("MissingPermission") // BikeLinkService checks before connecting
 @Suppress("DEPRECATION") // the replacements exist only from Android 13
-internal class BikeGatt(private val context: Context, private val device: BluetoothDevice) : BluetoothGattCallback() {
+internal class BikeGatt(private val context: Context, private val device: BluetoothDevice) : BluetoothGattCallback(), BikePort {
     /** Messages from the bike. Closed when the connection ends. */
     val incoming = Channel<ByteArray>(Channel.UNLIMITED)
 
@@ -47,23 +49,24 @@ internal class BikeGatt(private val context: Context, private val device: Blueto
         gatt = device.connectGatt(context, false, this, BluetoothDevice.TRANSPORT_LE)
             ?: throw IOException("connectGatt refused")
         withTimeout(CONNECT_TIMEOUT_MS) { ready.await() }
-        operation("services") { discoverServices() }
+        // A refused MTU is fine: the link keeps the default and longer messages use more fragments.
+        runCatching { operation("mtu") { requestMtu(WANTED_MTU) } }
+        operation("services", SERVICES_TIMEOUT_MS) { discoverServices() }
         // Layout only, no contents: this is what tells an unknown model apart in a rider's log.
         gatt?.services?.forEach { service ->
             DiagnosticLog.d(TAG, "bike link: service ${service.uuid} with ${service.characteristics.size} characteristics")
         }
         if (gatt?.getService(SERVICE) == null) throw UnsupportedBikeException()
-        // A refused MTU is fine: the link keeps the default and longer messages use more fragments.
-        runCatching { operation("mtu") { requestMtu(WANTED_MTU) } }
         listOf(MAIN, TRANSFER_STATUS).forEach { subscribe(it, required = true) }
-        listOf(REPLY_FAST, REPLY_LARGE, REPLY_V2, REPLY_V3).forEach { subscribe(it, required = false) }
+        listOf(REPLY_FAST, REPLY_LARGE, REPLY_V2, SETTINGS, REPLY_V3).forEach { subscribe(it, required = false) }
+        DiagnosticLog.d(TAG, "bike link: channels ready, mtu=$mtu")
     }
 
     /** Short message in one write. */
-    suspend fun send(message: ByteArray) = write(WRITE, message)
+    override suspend fun send(message: ByteArray) = write(WRITE, message)
 
     /** Long message: announce its size, send the pieces, wait for the bike to confirm the end. */
-    suspend fun sendLong(message: ByteArray) = transfers.withLock {
+    override suspend fun sendLong(message: ByteArray): Unit = transfers.withLock {
         transferId = transferId % 255 + 1
         val id = transferId.toByte()
         var busy = true
@@ -76,19 +79,15 @@ internal class BikeGatt(private val context: Context, private val device: Blueto
         while (transferStatus.tryReceive().isSuccess) Unit // leftovers from an earlier transfer
 
         write(TRANSFER_CONTROL, byteArrayOf(id) + int24(message.size))
-        awaitTransfer { it.size >= 2 && it[0].toInt() == 1 && it[1] == id }
+        if (!awaitTransfer { it.size >= 2 && it[0].toInt() == 1 && it[1] == id }) DiagnosticLog.w(TAG, "bike link: transfer start not confirmed")
         val piece = minOf(mtu - 3, MAX_WRITE) - 4
         var offset = 0
         while (offset < message.size) {
             val end = minOf(offset + piece, message.size)
             write(TRANSFER_DATA, byteArrayOf(id) + int24(offset) + message.copyOfRange(offset, end))
             offset = end
-            if (offset < message.size) {
-                val status = read(TRANSFER_STATUS)
-                if (status.size < 2 || status[0].toInt() != 1 || status[1] != id) throw IOException("transfer refused")
-            }
         }
-        awaitTransfer { it.isNotEmpty() && it[0].toInt() == 0 }
+        if (!awaitTransfer { it.isNotEmpty() && it[0].toInt() == 0 }) DiagnosticLog.w(TAG, "bike link: transfer end not confirmed")
     }
 
     fun close() {
@@ -103,20 +102,22 @@ internal class BikeGatt(private val context: Context, private val device: Blueto
         gatt = null
     }
 
-    private suspend fun awaitTransfer(done: (ByteArray) -> Boolean) = withTimeout(OPERATION_TIMEOUT_MS) {
+    /** False when the confirmation never came; the message may still have arrived. */
+    private suspend fun awaitTransfer(done: (ByteArray) -> Boolean): Boolean = withTimeoutOrNull(OPERATION_TIMEOUT_MS) {
         while (!done(transferStatus.receive())) Unit
-    }
+        true
+    } ?: false
 
     private fun int24(value: Int) = byteArrayOf((value shr 16).toByte(), (value shr 8).toByte(), value.toByte())
 
     private fun find(id: UUID): BluetoothGattCharacteristic? = gatt?.getService(SERVICE)?.getCharacteristic(id)
 
-    private suspend fun operation(name: String, start: BluetoothGatt.() -> Boolean): ByteArray = operations.withLock {
+    private suspend fun operation(name: String, timeoutMs: Long = OPERATION_TIMEOUT_MS, start: BluetoothGatt.() -> Boolean): ByteArray = operations.withLock {
         val result = CompletableDeferred<ByteArray>()
         pending = result
         try {
             if (closed || gatt?.start() != true) throw IOException("$name could not start")
-            withTimeout(OPERATION_TIMEOUT_MS) { result.await() }
+            withTimeout(timeoutMs) { result.await() }
         } finally {
             pending = null
         }
@@ -143,7 +144,7 @@ internal class BikeGatt(private val context: Context, private val device: Blueto
             if (required) throw IOException("missing notifications")
             return
         }
-        val indicate = target.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY == 0
+        val indicate = target.properties and BluetoothGattCharacteristic.PROPERTY_INDICATE != 0
         val result = runCatching {
             operation("subscribe") {
                 descriptor.value = if (indicate) BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
@@ -161,6 +162,7 @@ internal class BikeGatt(private val context: Context, private val device: Blueto
     }
 
     override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+        DiagnosticLog.d(TAG, "bike link: LE state=$newState status=$status")
         if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) connected?.complete(Unit)
         else if (newState == BluetoothProfile.STATE_DISCONNECTED) close()
     }
@@ -197,12 +199,14 @@ internal class BikeGatt(private val context: Context, private val device: Blueto
         const val MAX_WRITE = 180
         const val CONNECT_TIMEOUT_MS = 12_000L
         const val OPERATION_TIMEOUT_MS = 5_000L
+        const val SERVICES_TIMEOUT_MS = 10_000L
         val SERVICE: UUID = UUID.fromString("AFA2CDF4-ECCF-46A7-A5EA-9DA428C0157A")
         val WRITE: UUID = UUID.fromString("B606C7F9-E5A1-4E75-B313-2A920054A8EB")
         val MAIN: UUID = UUID.fromString("9C810D26-B605-4306-8C1C-755A1BA3066C")
         val TRANSFER_CONTROL: UUID = UUID.fromString("56851826-A090-4F6A-A5DF-D1776520F74A")
         val TRANSFER_STATUS: UUID = UUID.fromString("75AB2788-87F6-4F61-BA9C-6F85A12600D1")
         val TRANSFER_DATA: UUID = UUID.fromString("E998AEAB-EA8F-4063-83AA-2017C1A44484")
+        val SETTINGS: UUID = UUID.fromString("AB8D233A-CC58-4932-B397-A3751911E021")
         val REPLY_FAST: UUID = UUID.fromString("77808451-E42F-4F6B-83ED-3AB44AA3D16A")
         val REPLY_LARGE: UUID = UUID.fromString("347456EE-A588-4DD5-BD98-62BE3672E27A")
         val REPLY_V2: UUID = UUID.fromString("E974B9A1-FA31-43C6-91AE-09931F3F6EF1")

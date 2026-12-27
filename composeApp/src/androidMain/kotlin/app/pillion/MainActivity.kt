@@ -162,7 +162,7 @@ class MainActivity : ComponentActivity() {
                 dashSetup = dash,
                 googleMapsOverlaySupported = true,
                 onOpenNotificationAccess = ::openNotificationAccessSettings,
-                onExportDiagnosticLog = ::exportDiagnosticLog,
+                onExportDiagnosticLog = { DiagnosticLog.share(this) },
                 home = app.pillion.ui.HomeExtras(
                     setup = setup.value,
                     bikeLink = bikeLink,
@@ -263,24 +263,6 @@ class MainActivity : ComponentActivity() {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }.onFailure {
             startActivity(Intent(Settings.ACTION_SETTINGS))
-        }
-    }
-
-    /**
-     * Shares the on-device diagnostic log via the normal Android share sheet, for real-bike bug
-     * reports where a computer/adb isn't practical (see [DiagnosticLog]).
-     */
-    private fun exportDiagnosticLog() {
-        runCatching {
-            val file = DiagnosticLog.logFile(this)
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, tr("Synodos diagnostic log (${AppInfo.VERSION})", "Διαγνωστικά Synodos (${AppInfo.VERSION})"))
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            startActivity(Intent.createChooser(intent, tr("Share Synodos diagnostic log", "Κοινοποίηση διαγνωστικών Synodos")))
         }
     }
 }

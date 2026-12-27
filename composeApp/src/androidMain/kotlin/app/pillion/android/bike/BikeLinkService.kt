@@ -9,6 +9,7 @@ import android.app.Service
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
@@ -23,10 +24,11 @@ import app.pillion.android.PhoneItem
 import app.pillion.core.AlertKind
 import app.pillion.core.Language
 import app.pillion.core.bike.BikeEvent
+import app.pillion.core.bike.BikeHandshake
+import app.pillion.core.bike.BikeLinkProgress
 import app.pillion.core.bike.BikeLinkState
 import app.pillion.core.bike.BikeTime
 import app.pillion.core.bike.CallButton
-import app.pillion.core.bike.PairingCode
 import app.pillion.core.bike.PhoneState
 import app.pillion.core.bike.YccuPackets
 import app.pillion.core.tr
@@ -34,7 +36,6 @@ import java.util.Calendar
 import java.util.TimeZone
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,10 +46,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -61,6 +64,7 @@ class BikeLinkService : Service() {
     private lateinit var store: BikeLinkStore
     private var running = false
     private var requestId = 0
+    private var listener: BikeListener? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -72,7 +76,6 @@ class BikeLinkService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val code = store.code
         if (foreground.isFailure || BikeLinkStore.missing(this).isNotEmpty()) {
             foreground.exceptionOrNull()?.let { DiagnosticLog.w(TAG, "bike link: cannot start", it) }
             stopSelf()
@@ -82,20 +85,33 @@ class BikeLinkService : Service() {
             running = true
             phone = PhoneBridge(this)
             PhoneCenter.initialize(this)
-            scope.launch { stayConnected(code) }
+            scope.launch { stayConnected() }
         }
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
         scope.cancel()
+        listener?.close()
+        _progress.value = BikeLinkProgress()
         if (!_state.value.failed) _state.value = BikeLinkState.OFF
         super.onDestroy()
     }
 
-    private suspend fun stayConnected(code: PairingCode?) {
+    /**
+     * The bike speaks first: it dials the phone over classic Bluetooth, sends its ID and code there, and only
+     * then accepts the Bluetooth LE connection. So listening starts before anything else and never stops.
+     */
+    private suspend fun stayConnected() {
+        val adapter = getSystemService(BluetoothManager::class.java)?.adapter ?: return giveUp(BikeLinkState.UNSUPPORTED)
+        progress { BikeLinkProgress(introduced = store.code != null) }
+        val doorbell = BikeListener(adapter, { listening -> progress { it.copy(listening = listening) } }) { code ->
+            store.saveFromBike(code)
+            progress { it.copy(introduced = true) }
+        }
+        listener = doorbell
+        scope.launch(Dispatchers.IO) { doorbell.run() }
         var lastSeen = SystemClock.elapsedRealtime()
-        var silent = 0
         while (scope.isActive) {
             if (!bluetoothOn()) {
                 show(BikeLinkState.BLUETOOTH_OFF)
@@ -103,32 +119,37 @@ class BikeLinkService : Service() {
                 continue
             }
             show(BikeLinkState.SEARCHING)
-            val bike = findBike(code?.ccuId)
+            if (!doorbell.connected) knock()
+            val bike = findBike()
             if (bike != null) {
                 if (!pair(bike)) return giveUp(BikeLinkState.NOT_PAIRED)
                 show(BikeLinkState.CONNECTING)
                 val gatt = BikeGatt(this, bike)
                 try {
                     gatt.open()
-                    session(gatt, code)
-                    silent = 0
-                } catch (e: WrongCodeException) {
-                    return giveUp(BikeLinkState.WRONG_CODE)
+                    lastSeen = SystemClock.elapsedRealtime()
+                    progress { it.copy(connected = true) }
+                    if (session(gatt, doorbell) == BikeHandshake.Result.REFUSED) {
+                        val typed = store.code != null && !store.fromBike
+                        store.code = null
+                        if (typed && doorbell.code.value == null) return giveUp(BikeLinkState.WRONG_CODE)
+                        doorbell.code.value = null
+                        progress { it.copy(introduced = false) }
+                        problem(tr("The bike refused the saved details. Waiting for new ones.", "Η μηχανή αρνήθηκε τα αποθηκευμένα στοιχεία. Περιμένω νέα."))
+                    }
                 } catch (e: UnsupportedBikeException) {
                     return giveUp(BikeLinkState.UNSUPPORTED)
-                } catch (e: NoAnswerException) {
-                    // Once can be a bad moment (the bike still starting up); twice is an answer.
-                    if (++silent >= 2) return giveUp(BikeLinkState.CODE_NEEDED)
                 } catch (e: CancellationException) {
                     if (e !is TimeoutCancellationException) throw e
-                    DiagnosticLog.w(TAG, "bike link: timed out")
+                    problem(tr("The bike did not answer in time. Trying again.", "Η μηχανή δεν απάντησε εγκαίρως. Δοκιμάζω ξανά."), e)
                 } catch (e: Exception) {
-                    DiagnosticLog.w(TAG, "bike link: ${e.message}")
+                    problem(tr("The connection dropped. Trying again.", "Η σύνδεση διακόπηκε. Δοκιμάζω ξανά."), e)
                 } finally {
                     gatt.close()
+                    progress { it.copy(connected = false, accepted = false) }
                 }
-                lastSeen = SystemClock.elapsedRealtime()
             }
+            if (doorbell.connected) lastSeen = SystemClock.elapsedRealtime()
             val away = SystemClock.elapsedRealtime() - lastSeen
             if (away > GIVE_UP_MS) {
                 DiagnosticLog.d(TAG, "bike link: bike not seen for a while; stopping to save battery")
@@ -136,9 +157,32 @@ class BikeLinkService : Service() {
                 return
             }
             show(BikeLinkState.SEARCHING)
-            delay(if (away < 5 * 60_000L) 3_000L else 25_000L)
+            // A ring at the door ends the pause: that is the moment the bike becomes reachable.
+            withTimeoutOrNull(if (away < 5 * 60_000L) 3_000L else 25_000L) { doorbell.rings.receive() }
         }
     }
+
+    private var lastKnock = 0L
+
+    /** Asking the paired bike for its services wakes the classic link, and the answer helps in a log. */
+    @SuppressLint("MissingPermission")
+    private fun knock() {
+        val now = SystemClock.elapsedRealtime()
+        if (lastKnock != 0L && now - lastKnock < 45_000L) return
+        lastKnock = now
+        val bike = store.pairedBike() ?: return
+        runCatching {
+            DiagnosticLog.d(TAG, "bike link: known services ${bike.uuids?.joinToString { it.toString().take(8) } ?: "none"}")
+            bike.fetchUuidsWithSdp()
+        }
+    }
+
+    private fun problem(text: String, error: Exception? = null) {
+        DiagnosticLog.w(TAG, "bike link: attempt ended: ${error?.let { "${it::class.simpleName} ${it.message}" } ?: "refused or silent"}")
+        progress { it.copy(problem = text) }
+    }
+
+    private fun progress(change: (BikeLinkProgress) -> BikeLinkProgress) = _progress.update(change)
 
     /** Ends the attempt with a reason: repeating it would only be refused, or ask the rider, again. */
     private fun giveUp(reason: BikeLinkState) {
@@ -151,7 +195,8 @@ class BikeLinkService : Service() {
     /** Uses the existing pairing; otherwise Android and the bike both show a number to confirm. */
     @SuppressLint("MissingPermission")
     private suspend fun pair(bike: BluetoothDevice): Boolean {
-        if (bike.bondState == BluetoothDevice.BOND_BONDED) return true
+        // The LE side may use another address; a bike already paired over classic needs no second pairing.
+        if (bike.bondState == BluetoothDevice.BOND_BONDED || store.pairedBike() != null) return true
         DiagnosticLog.d(TAG, "bike link: not paired over this address yet; asking")
         show(BikeLinkState.PAIRING)
         if (bike.bondState == BluetoothDevice.BOND_NONE && !bike.createBond()) return false
@@ -165,25 +210,22 @@ class BikeLinkService : Service() {
     private fun bluetoothOn() = getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
 
     @SuppressLint("MissingPermission")
-    private suspend fun findBike(ccuId: String?): BluetoothDevice? {
+    private suspend fun findBike(): BluetoothDevice? {
         val paired = store.pairedBike()
-        val pairedName = store.pairedBikeName()
+        val id = store.code?.ccuId ?: store.pairedBikeId()
+        val names = setOfNotNull(id?.let { "YCCU_$it" }, id?.let { "YSCCU_$it" }, store.pairedBikeName())
         val scanner = getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner ?: return null
+        // Android stops unfiltered scans while the screen is off, so name what is wanted.
+        val filters = names.map { ScanFilter.Builder().setDeviceName(it).build() } +
+            listOfNotNull(paired?.let { ScanFilter.Builder().setDeviceAddress(it.address).build() })
+        if (filters.isEmpty()) return null
         var callback: ScanCallback? = null
         val seen = try {
             withTimeoutOrNull(SCAN_MS) {
                 suspendCancellableCoroutine<BluetoothDevice?> { found ->
                     val listener = object : ScanCallback() {
                         override fun onScanResult(type: Int, result: ScanResult) {
-                            val name = result.scanRecord?.deviceName ?: runCatching { result.device.name }.getOrNull()
-                            // With a paired bike or a known ID, a stranger's bike alongside never matches.
-                            val match = when {
-                                paired != null && result.device.address == paired.address -> true
-                                ccuId != null -> PairingCode.idFromDeviceName(name) == ccuId
-                                pairedName != null -> name == pairedName
-                                else -> false
-                            }
-                            if (match && found.isActive) found.resume(result.device)
+                            if (found.isActive) found.resume(result.device)
                         }
 
                         override fun onScanFailed(errorCode: Int) {
@@ -192,7 +234,7 @@ class BikeLinkService : Service() {
                         }
                     }
                     callback = listener
-                    scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build(), listener)
+                    scanner.startScan(filters, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), listener)
                 }
             }
         } catch (e: SecurityException) {
@@ -200,53 +242,49 @@ class BikeLinkService : Service() {
         } finally {
             callback?.let { runCatching { scanner.stopScan(it) } }
         }
-        DiagnosticLog.d(TAG, "bike link: scan ${if (seen != null) "found the bike" else "found nothing"}, paired=${paired != null}")
+        DiagnosticLog.d(TAG, "bike link: scan ${if (seen != null) "found the bike" else "found nothing"}, paired=${paired != null}, dialled in=${listener?.connected == true}")
         // A bike that is already paired may not announce itself; try its known address directly.
         return seen ?: paired
     }
 
-    private class WrongCodeException : Exception()
-    private class NoAnswerException : Exception()
-
-    /** Runs until the connection drops. */
-    private suspend fun session(gatt: BikeGatt, code: PairingCode?) = coroutineScope {
-        val accepted = CompletableDeferred<Boolean>()
+    /** Runs until the connection drops, or returns early with why the bike did not take the phone. */
+    private suspend fun session(gatt: BikeGatt, doorbell: BikeListener): BikeHandshake.Result = coroutineScope {
+        val handshake = BikeHandshake(gatt, nextId = ::nextId)
         val listening = launch {
             try {
                 val logged = HashSet<Int>()
                 for (data in gatt.incoming) {
                     val command = YccuPackets.command(data)
                     if (logged.add(command)) DiagnosticLog.d(TAG, "bike link: received 0x${command.toString(16)} (${data.size} bytes)")
+                    handshake.received(data)
                     val event = YccuPackets.parse(data) ?: continue
-                    // Without a code, the bike asking this phone for something is the sign it was accepted.
-                    if (code == null) accepted.complete(true)
-                    if (event is BikeEvent.Authenticated) accepted.complete(event.accepted)
-                    else launch { attempt { answer(gatt, event) } }
+                    launch { attempt { answer(gatt, event) } }
                 }
             } finally {
-                accepted.completeExceptionally(java.io.IOException("connection ended"))
+                handshake.closed()
             }
         }
-        if (code != null) {
-            gatt.sendLong(YccuPackets.authenticate(code.ccuId, code.passkey))
-            if (!withTimeout(8_000) { accepted.await() }) throw WrongCodeException()
-            gatt.send(YccuPackets.identify(nextId()))
-        } else {
-            val answered = try {
-                gatt.send(YccuPackets.identify(nextId()))
-                withTimeoutOrNull(ANSWER_MS) { accepted.await() }
-            } catch (e: java.io.IOException) {
-                DiagnosticLog.w(TAG, "bike link: closed before answering: ${e.message}")
-                null
-            }
-            if (answered != true) throw NoAnswerException()
+        // The bike needs a moment after the channels open, and may still be sending its details.
+        delay(SETTLE_MS)
+        val code = doorbell.code.value ?: store.code
+            ?: withTimeoutOrNull(INTRODUCTION_MS) { doorbell.code.filterNotNull().first() }
+        DiagnosticLog.d(TAG, "bike link: introducing the phone ${if (code == null) "without" else "with"} the bike's details")
+        val result = handshake.run(code)
+        DiagnosticLog.d(TAG, "bike link: result $result")
+        if (result != BikeHandshake.Result.ACCEPTED) {
+            if (result == BikeHandshake.Result.NO_ANSWER) problem(
+                if (code == null) tr("The bike has not sent its details yet.", "Η μηχανή δεν έχει στείλει ακόμα τα στοιχεία της.")
+                else tr("The bike did not answer.", "Η μηχανή δεν απάντησε."))
+            listening.cancel()
+            return@coroutineScope result
         }
         show(BikeLinkState.CONNECTED)
-        DiagnosticLog.d(TAG, "bike link: connected")
+        progress { it.copy(accepted = true, problem = null) }
         val feeding = launch { feed(gatt) }
         listening.join() // ends when the connection does
         feeding.cancel()
         DiagnosticLog.d(TAG, "bike link: disconnected")
+        result
     }
 
     /** One refused message must not end the connection; a dead link closes [BikeGatt.incoming] anyway. */
@@ -304,6 +342,7 @@ class BikeLinkService : Service() {
         var phase = CallPhase.IDLE
         var caller = ""
         var kinds: Pair<Boolean, Boolean>? = null
+        var greeted = false
         while (true) {
             val options = PhoneCenter.settings.value
             val wanted = options.calls to options.messages
@@ -349,6 +388,17 @@ class BikeLinkService : Service() {
                 sentTrack = identity
                 trackSentAt = time
                 attempt { gatt.sendLong(YccuPackets.music(track)) }
+            }
+
+            if (!greeted) {
+                // Something to see on the bike itself, so the rider knows it worked.
+                greeted = true
+                val id = nextNotification++
+                attempt {
+                    gatt.send(YccuPackets.addNotification(nextId(), id))
+                    gatt.sendLong(YccuPackets.notification(id, clock(), "Synodos", tr("Phone connected", "Το κινητό συνδέθηκε")))
+                }
+                scope.launch { delay(GREETING_MS); attempt { gatt.send(YccuPackets.removeNotification(nextId(), id)) } }
             }
 
             val messages = PhoneCenter.active.value.filter { it.alert.kind == AlertKind.MESSAGE && it.alert.receivedMs >= since }
@@ -420,13 +470,18 @@ class BikeLinkService : Service() {
         private const val NOTIFICATION_ID = 5
         private const val SCAN_MS = 12_000L
         private const val PAIRING_MS = 40_000L
-        private const val ANSWER_MS = 12_000L
+        private const val SETTLE_MS = 2_000L
+        private const val INTRODUCTION_MS = 10_000L
+        private const val GREETING_MS = 10_000L
         private const val GIVE_UP_MS = 30L * 60 * 1000
         private const val MUSIC_REFRESH_MS = 10_000L
         const val ACTION_STOP = "app.pillion.action.BIKE_LINK_STOP"
 
         private val _state = MutableStateFlow(BikeLinkState.OFF)
         internal val state: StateFlow<BikeLinkState> = _state.asStateFlow()
+
+        private val _progress = MutableStateFlow(BikeLinkProgress())
+        internal val progress: StateFlow<BikeLinkProgress> = _progress.asStateFlow()
 
         /** Starts the link if the rider turned it on; safe to call again. Needs a visible activity. */
         fun startIfEnabled(context: Context) {
