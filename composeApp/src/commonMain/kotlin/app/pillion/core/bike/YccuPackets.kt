@@ -90,11 +90,14 @@ internal object YccuPackets {
 
     private fun signalValue(bars: Int) = bars.coerceIn(0, 4) + 1
 
+    /** Command number of any message, for the diagnostic log. */
+    fun command(data: ByteArray): Int = if (data.size < 2) -1 else ((data[0].toInt() and 0xFF) shl 8) or (data[1].toInt() and 0xFF)
+
     /** Messages from the bike; null for anything this app has no use for. */
     fun parse(data: ByteArray): BikeEvent? {
         if (data.size < 2) return null
         val argument = if (data.size > 2) data[2].toInt() and 0xFF else 0
-        return when (((data[0].toInt() and 0xFF) shl 8) or (data[1].toInt() and 0xFF)) {
+        return when (command(data)) {
             0x0102 -> BikeEvent.Authenticated(argument == 1)
             0x000B -> BikeEvent.LanguageWanted
             0x0009 -> BikeEvent.ClockWanted

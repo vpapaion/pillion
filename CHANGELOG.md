@@ -6,6 +6,13 @@ All notable changes to Pillion are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.1-tracer7] - 2026-12-27
+
+### Changed
+- Bike screens connect through the existing Bluetooth pairing, as 2025 models with "Discovery Mode" expect.
+  The ID and 6-character code are only for models with a printed QR code. The log records which services and
+  message numbers the bike uses, never their contents.
+
 ## [0.6.0-tracer7] - 2026-12-27
 
 ### Added

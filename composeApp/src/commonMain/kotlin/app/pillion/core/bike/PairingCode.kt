@@ -15,6 +15,9 @@ internal data class PairingCode(val ccuId: String, val passkey: String) {
         fun isId(value: String) = value.length == ID_LENGTH && value.all(Char::isLetterOrDigit)
         fun isPasskey(value: String) = value.length == PASSKEY_LENGTH && value.all(Char::isLetterOrDigit)
 
+        /** Same rule as the dash link, so whatever already works for the map is found here too. */
+        fun isBikeName(name: String?) = name?.contains("CCU") == true
+
         /** "YCCU_ABCDEF12345678" -> "ABCDEF12345678"; null for devices that are not the bike. */
         fun idFromDeviceName(name: String?): String? {
             val prefix = prefixes.firstOrNull { name?.startsWith(it) == true } ?: return null

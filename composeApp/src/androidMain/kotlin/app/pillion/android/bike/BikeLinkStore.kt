@@ -2,6 +2,7 @@ package app.pillion.android.bike
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -17,18 +18,23 @@ internal class BikeLinkStore(private val context: Context) {
         set(value) = prefs.edit().putString("id", value?.ccuId).putString("passkey", value?.passkey).apply()
 
     var enabled: Boolean
-        get() = prefs.getBoolean("enabled", false) && code != null
+        get() = prefs.getBoolean("enabled", false)
         set(value) = prefs.edit().putBoolean("enabled", value).apply()
 
-    /** ID of the bike already paired in Android's Bluetooth settings, if it can be read. */
+    /** The bike already paired in Android's Bluetooth settings, if any and if it may be read. */
     @SuppressLint("MissingPermission")
-    fun pairedBikeId(): String? {
+    fun pairedBike(): BluetoothDevice? {
         if (missing(context).contains(Manifest.permission.BLUETOOTH_CONNECT)) return null
         return runCatching {
             context.getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices
-                ?.firstNotNullOfOrNull { PairingCode.idFromDeviceName(it.name) }
+                ?.filter { PairingCode.isBikeName(it.name) }?.maxByOrNull { it.name.length }
         }.getOrNull()
     }
+
+    @SuppressLint("MissingPermission")
+    fun pairedBikeName(): String? = runCatching { pairedBike()?.name }.getOrNull()
+
+    fun pairedBikeId(): String? = PairingCode.idFromDeviceName(pairedBikeName())
 
     companion object {
         /** Finding the bike is a Bluetooth scan; before Android 12 that counted as location. */

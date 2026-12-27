@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothProfile
 import android.content.Context
+import app.pillion.android.DiagnosticLog
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
@@ -16,6 +17,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
+
+/** The bike is reachable but does not offer the known phone service. */
+internal class UnsupportedBikeException : IOException("phone service not found")
 
 /**
  * One Bluetooth LE connection to the bike's control unit. Android allows a single GATT operation at a
@@ -44,7 +48,11 @@ internal class BikeGatt(private val context: Context, private val device: Blueto
             ?: throw IOException("connectGatt refused")
         withTimeout(CONNECT_TIMEOUT_MS) { ready.await() }
         operation("services") { discoverServices() }
-        if (gatt?.getService(SERVICE) == null) throw IOException("not a supported control unit")
+        // Layout only, no contents: this is what tells an unknown model apart in a rider's log.
+        gatt?.services?.forEach { service ->
+            DiagnosticLog.d(TAG, "bike link: service ${service.uuid} with ${service.characteristics.size} characteristics")
+        }
+        if (gatt?.getService(SERVICE) == null) throw UnsupportedBikeException()
         // A refused MTU is fine: the link keeps the default and longer messages use more fragments.
         runCatching { operation("mtu") { requestMtu(WANTED_MTU) } }
         listOf(MAIN, TRANSFER_STATUS).forEach { subscribe(it, required = true) }
@@ -183,6 +191,7 @@ internal class BikeGatt(private val context: Context, private val device: Blueto
     }
 
     private companion object {
+        const val TAG = "Pillion"
         const val DEFAULT_MTU = 23
         const val WANTED_MTU = 183
         const val MAX_WRITE = 180

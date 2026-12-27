@@ -59,6 +59,8 @@ class BikeLinkActivity : ComponentActivity() {
     private var ccuId by mutableStateOf("")
     private var passkey by mutableStateOf("")
     private var saved by mutableStateOf(false)
+    private var bikeName by mutableStateOf<String?>(null)
+    private var useCode by mutableStateOf(false)
     private var message by mutableStateOf<String?>(null)
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -71,10 +73,25 @@ class BikeLinkActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) // the code must not reach the dash or screenshots
         val code = store.code
         saved = code != null
+        useCode = saved
         ccuId = code?.ccuId ?: store.pairedBikeId().orEmpty()
         passkey = code?.passkey.orEmpty()
         val theme = AndroidSettingsStore(this).themeMode()
         setContent { PillionTheme(theme) { Screen() } }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshBike() // the rider may be back from Android's Bluetooth settings
+    }
+
+    private fun refreshBike() {
+        bikeName = store.pairedBikeName()
+        if (ccuId.isEmpty()) ccuId = store.pairedBikeId().orEmpty()
+    }
+
+    private fun openBluetoothSettings() {
+        runCatching { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
     }
 
     private fun scan() {
@@ -110,16 +127,25 @@ class BikeLinkActivity : ComponentActivity() {
     }
 
     private fun connect() {
-        if (ccuId.isEmpty()) ccuId = store.pairedBikeId().orEmpty()
-        val code = PairingCode(ccuId.trim(), passkey.trim())
-        if (!code.valid) {
-            message = tr("The ID has 14 characters and the code has 6.", "Το ID έχει 14 χαρακτήρες και ο κωδικός 6.")
-            return
+        refreshBike()
+        if (useCode) {
+            val code = PairingCode(ccuId.trim(), passkey.trim())
+            if (!code.valid) {
+                message = tr("The ID has 14 characters and the code has 6.", "Το ID έχει 14 χαρακτήρες και ο κωδικός 6.")
+                return
+            }
+            store.code = code
+            saved = true
+        } else {
+            store.code = null
+            saved = false
+            if (bikeName == null) {
+                message = tr("No paired bike was found. Pair it first, as described above.", "Δεν βρέθηκε συζευγμένη μηχανή. Κάνε πρώτα σύζευξη, όπως περιγράφεται παραπάνω.")
+                return
+            }
         }
-        store.code = code
-        saved = true
         store.enabled = true
-        BikeLinkService.clearWrongCode()
+        BikeLinkService.clearResult()
         BikeLinkService.startIfEnabled(this)
     }
 
@@ -133,13 +159,14 @@ class BikeLinkActivity : ComponentActivity() {
         store.code = null
         saved = false
         passkey = ""
-        BikeLinkService.clearWrongCode()
+        useCode = false
+        BikeLinkService.clearResult()
     }
 
     @Composable
     private fun Screen() {
         val state by BikeLinkService.state.collectAsState()
-        val on = state != BikeLinkState.OFF && state != BikeLinkState.WRONG_CODE
+        val on = state.running
         var answering by remember {
             mutableStateOf(Build.VERSION.SDK_INT >= 26 &&
                 checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED)
@@ -155,33 +182,44 @@ class BikeLinkActivity : ComponentActivity() {
                 "Κλήσεις, μηνύματα, μουσική και καιρός στις οθόνες της ίδιας της μηχανής, χωρίς την εφαρμογή της Yamaha. Λειτουργεί και με κλειδωμένο κινητό."),
                 style = MaterialTheme.typography.bodyMedium)
 
-            InfoCard(highlight = state == BikeLinkState.CONNECTED, warning = state == BikeLinkState.WRONG_CODE) {
+            InfoCard(highlight = state == BikeLinkState.CONNECTED, warning = state.failed) {
                 Text(state.label(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (state == BikeLinkState.SEARCHING) Text(tr(
                     "Turn the bike on. If the Yamaha app is connected, disconnect it first: the bike accepts one app at a time.",
                     "Άναψε τη μηχανή. Αν είναι συνδεδεμένη η εφαρμογή της Yamaha, αποσύνδεσέ την πρώτα: η μηχανή δέχεται μία εφαρμογή κάθε φορά."),
                     style = MaterialTheme.typography.bodySmall)
+                val advice = when (state) {
+                    BikeLinkState.CODE_NEEDED -> tr("Close the Yamaha app completely and try again. If it still refuses, share the diagnostic log from Settings: it shows what the bike answered.",
+                        "Κλείσε τελείως την εφαρμογή της Yamaha και δοκίμασε ξανά. Αν αρνηθεί πάλι, κοινοποίησε το αρχείο καταγραφής από τις Ρυθμίσεις: δείχνει τι απάντησε η μηχανή.")
+                    BikeLinkState.UNSUPPORTED -> tr("Share the diagnostic log from Settings: it shows which link your bike offers.",
+                        "Κοινοποίησε το αρχείο καταγραφής από τις Ρυθμίσεις: δείχνει ποια σύνδεση προσφέρει η μηχανή σου.")
+                    BikeLinkState.NOT_PAIRED -> tr("Select Discovery Mode on the bike and tap Connect again. You have 30 seconds to confirm the number.",
+                        "Επίλεξε «Discovery Mode» στη μηχανή και πάτησε ξανά «Σύνδεση». Έχεις 30 δευτερόλεπτα για να επιβεβαιώσεις τον αριθμό.")
+                    else -> null
+                }
+                advice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 if (on) OutlinedButton(onClick = ::disconnect) { Text(tr("Disconnect", "Αποσύνδεση")) }
             }
 
             if (!on) {
-                Text(tr("Code of the bike", "Κωδικός της μηχανής"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(tr("The bike asks for its ID and a 6-character code. They are usually in the QR code that came with the bike or its connectivity unit.",
-                    "Η μηχανή ζητά το ID της και έναν κωδικό 6 χαρακτήρων. Συνήθως βρίσκονται στο QR που συνοδεύει τη μηχανή ή τη μονάδα συνδεσιμότητας."),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = ::scan, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.QrCodeScanner, contentDescription = null)
-                    Text(tr("Scan QR code", "Σάρωση QR"), Modifier.padding(start = 10.dp))
-                }
-                val keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false)
-                OutlinedTextField(ccuId, { ccuId = it.trim().take(PairingCode.ID_LENGTH) }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text(tr("Bike ID", "ID μηχανής")) }, keyboardOptions = keyboard,
-                    supportingText = { Text(tr("What follows YCCU_ in the Bluetooth name", "Ό,τι ακολουθεί το YCCU_ στο όνομα Bluetooth")) })
-                OutlinedTextField(passkey, { passkey = it.trim().take(PairingCode.PASSKEY_LENGTH) }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text(tr("6-character code", "Κωδικός 6 χαρακτήρων")) }, keyboardOptions = keyboard)
+                if (!useCode) {
+                    val name = bikeName
+                    if (name != null) Text(tr("Paired bike: $name", "Συζευγμένη μηχανή: $name"), style = MaterialTheme.typography.titleMedium)
+                    else if (BikeLinkStore.missing(this@BikeLinkActivity).isEmpty()) InfoCard {
+                        Text(tr("Pair the bike first", "Κάνε πρώτα σύζευξη"), fontWeight = FontWeight.SemiBold)
+                        Text(tr("On the bike: Applications → Connectivity Settings → Connection → Bluetooth → Discovery Mode. Then choose YCCU… in the phone's Bluetooth settings and confirm the number on both.",
+                            "Στη μηχανή: Applications → Connectivity Settings → Connection → Bluetooth → Discovery Mode. Μετά διάλεξε το YCCU… στις ρυθμίσεις Bluetooth του κινητού και επιβεβαίωσε τον αριθμό και στα δύο."),
+                            style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = ::openBluetoothSettings) { Text(tr("Bluetooth settings", "Ρυθμίσεις Bluetooth")) }
+                    }
+                } else CodeFields()
                 Button(onClick = ::askOrConnect, modifier = Modifier.fillMaxWidth().height(52.dp),
-                    enabled = ccuId.length == PairingCode.ID_LENGTH && passkey.length == PairingCode.PASSKEY_LENGTH) {
+                    enabled = !useCode || (ccuId.length == PairingCode.ID_LENGTH && passkey.length == PairingCode.PASSKEY_LENGTH)) {
                     Text(tr("Connect", "Σύνδεση"))
+                }
+                TextButton(onClick = { useCode = !useCode; message = null }) {
+                    Text(if (useCode) tr("Connect without a code", "Σύνδεση χωρίς κωδικό")
+                        else tr("I have the bike's QR or code", "Έχω QR ή κωδικό της μηχανής"))
                 }
             }
             message?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
@@ -200,5 +238,23 @@ class BikeLinkActivity : ComponentActivity() {
             if (saved && !on) TextButton(onClick = ::forget) { Text(tr("Forget the code", "Διαγραφή κωδικού")) }
             Spacer(Modifier.height(8.dp))
         }
+    }
+
+    /** Models whose unit has a printed QR code (it is on the unit itself, under the seat). */
+    @Composable
+    private fun CodeFields() {
+        Text(tr("On models with a QR code, it is printed on the connectivity unit (CCU) under the seat.",
+            "Στα μοντέλα με QR, βρίσκεται πάνω στη μονάδα συνδεσιμότητας (CCU), κάτω από τη σέλα."),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = ::scan, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Filled.QrCodeScanner, contentDescription = null)
+            Text(tr("Scan QR code", "Σάρωση QR"), Modifier.padding(start = 10.dp))
+        }
+        val keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false)
+        OutlinedTextField(ccuId, { ccuId = it.trim().take(PairingCode.ID_LENGTH) }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(tr("Bike ID", "ID μηχανής")) }, keyboardOptions = keyboard,
+            supportingText = { Text(tr("What follows YCCU_ in the Bluetooth name", "Ό,τι ακολουθεί το YCCU_ στο όνομα Bluetooth")) })
+        OutlinedTextField(passkey, { passkey = it.trim().take(PairingCode.PASSKEY_LENGTH) }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(tr("6-character code", "Κωδικός 6 χαρακτήρων")) }, keyboardOptions = keyboard)
     }
 }
