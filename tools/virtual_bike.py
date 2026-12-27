@@ -104,7 +104,7 @@ class Bike:
         await self.advertise()
 
     async def advertise(self):
-        await self.d.start_advertising(own_address_type=hci.OwnAddressType.PUBLIC, auto_restart=True,
+        await self.d.start_advertising(own_address_type=hci.OwnAddressType.PUBLIC, auto_restart=False,
             advertising_data=bytes(AdvertisingData([(AdvertisingData.FLAGS, bytes([0x02])), (AdvertisingData.COMPLETE_LOCAL_NAME, NAME.encode())])))
         note("reachable over LE")
 
@@ -157,7 +157,10 @@ async def main():
         for c in list(device.connections.values()):
             try: await c.disconnect()
             except Exception as e: print("BIKE disconnect:", e, flush=True)
-        note("switched off"); await device.stop_advertising(); await asyncio.sleep(15)
+        note("switched off")
+        try: await device.stop_advertising()
+        except Exception as e: print("BIKE stop advertising:", e, flush=True)  # already stopped by the connection
+        await asyncio.sleep(15)
         dialling = asyncio.ensure_future(bike.dial())
         end = time.time() + 90
         while time.time() < end and not any(c == 0x012F for c, _ in got[first:]): await asyncio.sleep(1)
