@@ -35,14 +35,46 @@ adb("root"); time.sleep(3); adb("wait-for-device")
 shell("settings", "put", "secure", "disable_secure_windows", "1")  # emulator only, to see private screens
 shell("settings", "put", "global", "hide_error_dialogs", "1")  # a slow launcher must not cover the app
 shell("input", "keyevent", "82"); tap("Wait", 1)
-print(adb("install", "-g", next(str(p) for p in pathlib.Path("apk").glob("*.apk"))).decode())
+APK = next(str(p) for p in pathlib.Path("apk").glob("*.apk"))
+def permissions_walk():
+    """A new user taps one button and answers what Android asks."""
+    adb("install", APK); adb("logcat", "-c")
+    shell("am", "start", "-W", "-n", APP + "/app.pillion.MainActivity"); time.sleep(5)
+    shot("20-permissions")
+    tap("Να επιτρέπονται όλες", 3)
+    steps = 0
+    for steps in range(1, 25):
+        time.sleep(1.5)
+        seen = {(n.get("text") or n.get("content-desc") or "").strip() for n in nodes()} - {""}
+        if "Επιλογή" in seen or any("Παράλειψη" in t or "Skip" == t for t in seen): break
+        print("STEP", steps, sorted(seen)[:9], flush=True)
+        shot(f"21-step-{steps:02d}")
+        for label in ("While using the app", "Allow", "Allow notification access", "Allow display over other apps", "Synodos"):
+            if label in seen:
+                tap(label, 1)
+                if label in ("Allow notification access", "Allow display over other apps"):
+                    time.sleep(1); shot(f"21-step-{steps:02d}-b"); tap("Allow", 1) if any((n.get("text") or "") == "Allow" for n in nodes()) else None
+                    back()
+                    if any("Synodos" == n.get("text") for n in nodes()) and not any("Άδειες" == n.get("text") for n in nodes()): back()
+                break
+        else: break
+    shot("22-permissions-end")
+    dump = shell("dumpsys", "package", APP).decode(errors="replace")
+    for name in ("BLUETOOTH_CONNECT", "BLUETOOTH_SCAN", "ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS", "ANSWER_PHONE_CALLS"):
+        print("PERM", name, f"{name}: granted=true" in dump, flush=True)
+    print("PERM listener", APP in shell("settings", "get", "secure", "enabled_notification_listeners").decode(), flush=True)
+    print("PERM overlay", shell("appops", "get", APP, "SYSTEM_ALERT_WINDOW").decode().strip(), flush=True)
+    print("PERM battery", APP in shell("dumpsys", "deviceidle", "whitelist").decode(), flush=True)
+    adb("uninstall", APP)
+permissions_walk()
+print(adb("install", "-g", APK).decode())
 adb("logcat", "-c")
 shell("cmd", "uimode", "night", "yes")
 shell("am", "start", "-W", "-n", APP + "/app.pillion.MainActivity"); time.sleep(5)
-shot("01-welcome")
+tap("Συνέχεια χωρίς αυτές"); shot("01-welcome")
 tap("Παράλειψη"); tap("Συμβατό με StreetCross"); shot("02-notice")
 tap("Κατάλαβα"); shot("03-home")
-tap("Εμφάνιση όλων", 1); tap("Χάρτης και διαδρομή"); shot("04-home-map")
+tap("Χάρτης και διαδρομή"); shot("04-home-map")
 down(); tap("Βοήθεια", 2); down(); shot("05-home-bottom")
 tap("Οθόνες μηχανής"); shot("06-bike")
 tap("Έχω QR"); shot("06-bike-code")
@@ -52,7 +84,7 @@ print("SERVICE", b"BikeLinkService" in shell("dumpsys", "activity", "services", 
 tap("Αποσύνδεση"); shot("07-bike-stopped"); back()
 tap("Κλήσεις και μηνύματα"); shot("08-phone"); back()
 tap("Προορισμός"); shot("09-route"); back()
-tap("Ρυθμίσεις"); shot("10-settings"); down(); shot("11-settings"); down(); shot("12-settings"); down(); down(); shot("13-settings-end"); back()
+tap("Ρυθμίσεις"); shot("10-settings"); down(); shot("11-settings"); down(); shot("12-settings"); down(); down(); down(); shot("13-settings-end"); back()
 tap("Έναρξη"); time.sleep(4); shot("17-started")
 shell("cmd", "uimode", "night", "no"); time.sleep(2); shot("14-home-light")
 shell("settings", "put", "system", "font_scale", "1.5"); time.sleep(3); shot("15-home-large-text")

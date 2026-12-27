@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,12 +47,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pillion.core.AppInfo
+import app.pillion.core.Creator
 import app.pillion.core.DashResolution
 import app.pillion.core.MirrorFocus
 import app.pillion.core.MirrorZoom
@@ -87,6 +86,7 @@ internal fun SettingsScreen(
     screenOffDirectionsEnabled: Boolean = false,
     onScreenOffDirectionsEnabled: (Boolean) -> Unit = {},
     onOpenNotificationAccess: () -> Unit = {},
+    onOpenPermissions: (() -> Unit)? = null,
     onExportDiagnosticLog: () -> Unit = {},
     onSetUpDash: () -> Unit = {},
     onDisableDash: () -> Unit = {},
@@ -319,6 +319,10 @@ internal fun SettingsScreen(
         SettingsGroup {
             AppRow()
             GroupDivider()
+            if (onOpenPermissions != null) {
+                LinkRow(tr("Permissions", "Άδειες εφαρμογής"), onClick = onOpenPermissions)
+                GroupDivider()
+            }
             LinkRow(tr("Source code", "Πηγαίος κώδικας")) { uriHandler.openUri(REPO_URL) }
             GroupDivider()
             LinkRow(tr("Report an issue", "Αναφορά προβλήματος")) { uriHandler.openUri("$REPO_URL/issues") }
@@ -329,9 +333,13 @@ internal fun SettingsScreen(
         }
 
         Spacer(Modifier.height(28.dp))
-        MadeByCredit { uriHandler.openUri("https://github.com/alexandrevega") }
-        Spacer(Modifier.height(4.dp))
-        ForkCredit { uriHandler.openUri("https://github.com/vpapaion") }
+        SectionHeader(tr("Creators", "Δημιουργοί"))
+        SettingsGroup {
+            AppInfo.CREATORS.forEachIndexed { index, creator ->
+                if (index > 0) GroupDivider()
+                CreatorRow(creator) { uriHandler.openUri(creator.url) }
+            }
+        }
         Spacer(Modifier.height(16.dp))
     }
 }
@@ -662,46 +670,16 @@ private fun LinkRow(title: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MadeByCredit(onClick: () -> Unit) {
+private fun CreatorRow(creator: Creator, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.Center,
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(tr("Made with ", "Δημιουργήθηκε με "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Icon(
-            Icons.Filled.Favorite,
-            contentDescription = null,
-            tint = Color(0xFFFF5C8A),
-            modifier = Modifier.size(13.dp),
-        )
-        Text(tr(" by ", " από "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            "@alexandrevega",
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-    }
-}
-
-@Composable
-private fun ForkCredit(onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            tr("Based on Pillion · Tracer 7 version by ", "Βασισμένο στο Pillion · Έκδοση Tracer 7 από "),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            "@vpapaion",
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        Column(Modifier.weight(1f)) {
+            Text(creator.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(creator.role, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

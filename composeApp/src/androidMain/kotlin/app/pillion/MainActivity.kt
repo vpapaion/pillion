@@ -7,16 +7,16 @@ import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.core.content.FileProvider
+import app.pillion.android.Access
 import app.pillion.android.AndroidMirrorController
 import app.pillion.android.AndroidSettingsStore
+import app.pillion.android.AppPermissions
 import app.pillion.android.CaptureService
 import app.pillion.android.DiagnosticLog
 import app.pillion.android.GitHubUpdateChecker
@@ -74,43 +74,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val permissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { granted ->
-        // GPS location is optional. Denying it must not block the existing Bluetooth mirror and
-        // notification-driven turn card; the standalone live map will show a permission hint.
-        if (granted.filterKeys {
-                it != Manifest.permission.ACCESS_FINE_LOCATION &&
-                    it != Manifest.permission.ACCESS_COARSE_LOCATION
-            }.values.all { it }) launchSession()
-    }
-
     /** What still needs doing in Android's settings; re-read whenever the rider comes back. */
     private val setup = mutableStateOf<List<app.pillion.ui.SetupItem>>(emptyList())
 
     private val routeName = mutableStateOf<String?>(null)
 
-    private fun missingSetup() = buildList {
-        val listeners = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
-        if (!listeners.contains(packageName)) add(app.pillion.ui.SetupItem(
-            tr("Notification access", "Πρόσβαση στις ειδοποιήσεις"),
-            tr("For Google Maps directions, calls and music.", "Για οδηγίες Google Maps, κλήσεις και μουσική."),
-            ::openNotificationAccessSettings))
-        if (app.pillion.android.PocketScreen.supported() && !app.pillion.android.PocketScreen.allowed(this@MainActivity)) add(app.pillion.ui.SetupItem(
-            tr("Black screen and quick return", "Μαύρη οθόνη και γρήγορη επαναφορά"),
-            tr("Allow display over other apps.", "Επίτρεψε την εμφάνιση πάνω από άλλες εφαρμογές."),
-            { startActivity(Intent(this@MainActivity, app.pillion.android.PocketActivity::class.java)) }))
-        if (getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName) == false) add(app.pillion.ui.SetupItem(
-            tr("Battery without restrictions", "Μπαταρία χωρίς περιορισμούς"),
-            tr("So the ride is not cut off with the screen off.", "Για να μη διακόπτεται με κλειστή οθόνη."),
-            ::openBatterySettings))
-    }
-
-    @android.annotation.SuppressLint("BatteryLife")
-    private fun openBatterySettings() {
-        runCatching {
-            startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName")))
-        }.onFailure { runCatching { startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } }
+    private fun missingSetup(): List<app.pillion.ui.SetupItem> {
+        val missing = AppPermissions.missing(this)
+        if (missing.isEmpty()) return emptyList()
+        return listOf(app.pillion.ui.SetupItem(
+            tr("Permissions missing: ${missing.size}", "Λείπουν άδειες: ${missing.size}"),
+            missing.joinToString(" · ") { it.title }) { AppPermissions.open(this) })
     }
 
     /** Opening Pillion is what riders try first when the app is gone from the dash, so make it work. */
@@ -146,6 +120,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         DiagnosticLog.attach(applicationContext)
         registerBuiltInHeadUnits()
+        if (savedInstanceState == null && !settingsStore.permissionsSeen() && AppPermissions.missing(this).isNotEmpty()) AppPermissions.open(this)
         val updateChecker = GitHubUpdateChecker(AppInfo.REPO)
         val dash = if (Build.VERSION.SDK_INT >= 30) app.pillion.android.AndroidDashSetup(this) {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
@@ -165,6 +140,7 @@ class MainActivity : ComponentActivity() {
                 onExportDiagnosticLog = { DiagnosticLog.share(this) },
                 home = app.pillion.ui.HomeExtras(
                     setup = setup.value,
+                    onOpenPermissions = { AppPermissions.open(this) },
                     bikeLink = bikeLink,
                     onOpenBikeLink = { startActivity(Intent(this, app.pillion.android.bike.BikeLinkActivity::class.java)) },
                     onOpenPhone = { startActivity(Intent(this, app.pillion.android.PhoneActivity::class.java)) },
@@ -192,20 +168,13 @@ class MainActivity : ComponentActivity() {
 
     private fun startMirroring(settings: MirrorSettings) {
         pendingSettings = settings
-        val missing = requiredPermissions().filter {
-            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
-        }
-        if (missing.isEmpty()) launchSession() else permissionLauncher.launch(missing.toTypedArray())
+        // Everything is asked for in one place; here only what this start cannot do without is checked.
+        val needed = if (!pendingSdl && settings.mapOnly) listOf(Access.BLUETOOTH, Access.LOCATION) else listOf(Access.BLUETOOTH)
+        if (needed.any { it in AppPermissions.missing(this) }) AppPermissions.open(this) else launchSession()
     }
 
     private fun launchSession() {
         if (!pendingSdl && pendingSettings.mapOnly) {
-            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
-                checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                android.widget.Toast.makeText(this, tr("Allow location for the GPS map.",
-                    "Για τον χάρτη GPS χρειάζεται άδεια τοποθεσίας."), android.widget.Toast.LENGTH_LONG).show()
-                return
-            }
             val service = Intent(this, CaptureService::class.java)
                 .putExtra(CaptureService.EXTRA_MAP_ONLY, true)
                 .putExtra(CaptureService.EXTRA_QUALITY, pendingSettings.quality)
@@ -249,20 +218,8 @@ class MainActivity : ComponentActivity() {
         startService(Intent(this, SdlService::class.java).setAction(SdlService.ACTION_STOP))
     }
 
-    private fun requiredPermissions(): List<String> = buildList {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(Manifest.permission.BLUETOOTH_CONNECT)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-        if (!pendingSdl && (pendingSettings.mapOnly || (!settingsStore.dashEnabled() && settingsStore.screenOffDirectionsEnabled()))) {
-            add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            add(Manifest.permission.ACCESS_FINE_LOCATION)
-        }
-    }
-
+    /** Features that read notifications lead to the permissions page only while that access is missing. */
     private fun openNotificationAccessSettings() {
-        runCatching {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        }.onFailure {
-            startActivity(Intent(Settings.ACTION_SETTINGS))
-        }
+        if (!AppPermissions.granted(this, Access.LISTENER)) AppPermissions.open(this)
     }
 }

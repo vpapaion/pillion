@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.pillion.android.AndroidSettingsStore
+import app.pillion.android.AppPermissions
 import app.pillion.android.DiagnosticLog
 import app.pillion.core.ThemeMode
 import app.pillion.nav.GeoPoint
@@ -67,10 +68,6 @@ class RoutePlannerActivity : ComponentActivity() {
 
     private val sharedIntent = mutableStateOf<Intent?>(null)
 
-    private val locationPermission = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DiagnosticLog.attach(applicationContext)
@@ -78,11 +75,7 @@ class RoutePlannerActivity : ComponentActivity() {
         // Pillion navigation is drawn by the screen-off/live-map source, so make sure the next
         // Bluetooth session uses it (and asks for location).
         AndroidSettingsStore(applicationContext).setScreenOffDirectionsEnabled(true)
-        if (!hasLocation()) {
-            locationPermission.launch(
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-            )
-        }
+        if (savedInstanceState == null && !hasLocation()) AppPermissions.open(this)
         sharedIntent.value = intent?.takeIf { it.action == Intent.ACTION_SEND || it.action == Intent.ACTION_VIEW }
         setContent {
             PillionTheme(ThemeMode.SYSTEM) {
@@ -101,12 +94,6 @@ class RoutePlannerActivity : ComponentActivity() {
 
     private fun batteryUnrestricted(): Boolean =
         getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName) != false
-
-    private fun requestBatteryExemption() {
-        val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
-        val fallback = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-        runCatching { startActivity(direct) }.onFailure { runCatching { startActivity(fallback) } }
-    }
 
     private fun hasLocation() =
         checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
@@ -224,7 +211,7 @@ class RoutePlannerActivity : ComponentActivity() {
                             tr("With the screen off, Android can throttle GPS for this app. Allow it to run unrestricted (on Xiaomi also: App info → Battery saver → No restrictions).", "Με κλειστή οθόνη το Android ενδέχεται να περιορίζει το GPS. Επίτρεψε τη λειτουργία χωρίς περιορισμούς. Στα Xiaomi πήγαινε στις Πληροφορίες εφαρμογής → Εξοικονόμηση μπαταρίας → Χωρίς περιορισμούς."),
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        OutlinedButton(onClick = { requestBatteryExemption() }) { Text(tr("Don't restrict battery", "Χωρίς περιορισμούς μπαταρίας")) }
+                        OutlinedButton(onClick = { AppPermissions.open(this@RoutePlannerActivity) }) { Text(tr("Don't restrict battery", "Χωρίς περιορισμούς μπαταρίας")) }
                     }
                 }
             }

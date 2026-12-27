@@ -149,6 +149,7 @@ fun App(
                     }
                 },
                 onOpenNotificationAccess = onOpenNotificationAccess,
+                onOpenPermissions = home.onOpenPermissions,
                 onExportDiagnosticLog = onExportDiagnosticLog,
                 onSetUpDash = { showDashOnboarding = true },
                 onDisableDash = { dashEnabled = false; settingsStore?.setDashEnabled(false) },
