@@ -89,8 +89,9 @@ class Bike:
                 if link is None:
                     link = await self.d.connect(self.phone, transport=PhysicalTransport.BR_EDR, timeout=10)
                 if not link.is_encrypted:
-                    await link.authenticate(); await link.encrypt()
-                channel = await rfcomm.find_rfcomm_channel_with_uuid(link, UUID("00008911-0000-1000-8000-00805F9B34FB"))
+                    # If the phone closes the link meanwhile, redial like a real unit instead of waiting for ever.
+                    await asyncio.wait_for(link.authenticate(), 10); await asyncio.wait_for(link.encrypt(), 10)
+                channel = await asyncio.wait_for(rfcomm.find_rfcomm_channel_with_uuid(link, UUID("00008911-0000-1000-8000-00805F9B34FB")), 10)
                 if channel is not None: break
                 print("BIKE phone is not listening yet", flush=True)
             except Exception as e: print("BIKE dial failed:", type(e).__name__, e, flush=True)

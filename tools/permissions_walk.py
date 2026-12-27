@@ -23,6 +23,9 @@ def tap(*wanted):
 adb("root"); time.sleep(3); adb("wait-for-device")
 shell("settings", "put", "global", "hide_error_dialogs", "1"); shell("input", "keyevent", "82")
 print(adb("install", next(str(p) for p in pathlib.Path("apk").glob("*.apk"))).decode())
+for _ in range(10):  # a slow machine: let Android's own home screen settle first
+    if not tap("Wait"): break
+    time.sleep(5)
 shell("am", "start", "-W", "-n", APP + "/app.pillion.MainActivity"); time.sleep(5)
 shot("20-permissions")
 ours, visits = 1, []
@@ -30,6 +33,7 @@ tap("Να επιτρέπονται όλες")
 for step in range(1, 20):
     time.sleep(1.5)
     seen = [label(n) for n in nodes() if label(n)]
+    if any("isn't responding" in t and "Synodos" not in t for t in seen): tap("Wait"); continue
     print("STEP", step, seen[:8], flush=True)
     if any("Παράλειψη" in t for t in seen): break  # the page closed by itself: all done
     shot(f"21-step-{step:02d}")
