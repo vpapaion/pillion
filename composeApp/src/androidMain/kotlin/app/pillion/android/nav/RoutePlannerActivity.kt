@@ -203,7 +203,7 @@ class RoutePlannerActivity : ComponentActivity() {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp, vertical = 14.dp),
         ) {
-            Text(tr("Navigate on the dash", "Πλοήγηση στο καντράν"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            app.pillion.ui.ScreenTitle(tr("Destination", "Προορισμός"), onBack = ::finish)
             Text(
                 tr("Synodos draws the route and turns itself, so the Tracer keeps updating with the phone locked.", "Το Synodos σχεδιάζει τη διαδρομή και τις στροφές, ώστε το καντράν του Tracer να ενημερώνεται με κλειδωμένο κινητό."),
                 style = MaterialTheme.typography.bodySmall,
@@ -282,7 +282,7 @@ class RoutePlannerActivity : ComponentActivity() {
     private fun StatusCard(status: RouteNavigationState.Status, onStop: () -> Unit) {
         val (title, detail) = when (status) {
             RouteNavigationState.Status.Idle -> tr("No active route", "Δεν υπάρχει ενεργή διαδρομή") to
-                tr("Pick a destination below. Start the Bluetooth session in Synodos as usual.", "Επίλεξε προορισμό παρακάτω. Ξεκίνησε τη σύνδεση Bluetooth στο Synodos όπως συνήθως.")
+                tr("Pick a destination, go back and tap Start map.", "Επίλεξε προορισμό, γύρνα πίσω και πάτησε «Έναρξη χάρτη».")
             is RouteNavigationState.Status.Calculating -> tr("Calculating route…", "Υπολογισμός διαδρομής…") to
                 (status.destinationName + tr("\nThe route is computed from your GPS position once the bike session runs.", "\nΗ διαδρομή θα υπολογιστεί από τη θέση GPS όταν ξεκινήσει η σύνδεση με τη μηχανή."))
             is RouteNavigationState.Status.Failed -> tr("Route not available", "Μη διαθέσιμη διαδρομή") to

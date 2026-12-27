@@ -84,6 +84,8 @@ fun App(
         var updateDismissed by rememberSaveable { mutableStateOf(false) }
         val uriHandler = LocalUriHandler.current
 
+        // Someone who has just set a destination wants the map that shows it.
+        LaunchedEffect(home.routeName) { if (home.routeName != null) { mapFirst = true; settingsStore?.setMapFirst(true) } }
         LaunchedEffect(updateChecker) { update = updateChecker?.newerThan(AppInfo.VERSION) }
         BackHandler(enabled = showSettings || showDashOnboarding) {
             if (showDashOnboarding) showDashOnboarding = false else showSettings = false
