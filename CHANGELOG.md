@@ -6,6 +6,11 @@ All notable changes to Pillion are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.4-tracer7] - 2026-12-27
+
+### Changed
+- The creator of Synodos is shown as vpapaion.
+
 ## [0.6.3-tracer7] - 2026-12-27
 
 ### Changed
