@@ -6,6 +6,11 @@ All notable changes to Pillion are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.5-tracer7] - 2026-12-28
+
+### Changed
+- Same app as 0.6.4, published again from the cleaned-up history.
+
 ## [0.6.4-tracer7] - 2026-12-27
 
 ### Changed

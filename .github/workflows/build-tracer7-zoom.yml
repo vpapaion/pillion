@@ -6,8 +6,6 @@ on:
     branches:
       - agent/tracer7-display-zoom
       - agent/tracer7-standalone-live-map
-      - agent/tracer7-bilingual
-      - agent/tracer7-reliable
       - agent/tracer7-synodos
   pull_request:
     branches:
@@ -61,11 +59,11 @@ jobs:
           ./gradlew --stacktrace :composeApp:testDebugUnitTest :composeApp:assembleDebug
 
       - name: Name APK
-        run: cp composeApp/build/outputs/apk/debug/composeApp-debug.apk Synodos-0.6.4.apk
+        run: cp composeApp/build/outputs/apk/debug/composeApp-debug.apk Synodos-0.6.5.apk
 
       - name: Check APK and tests
         run: |
-          APK=Synodos-0.6.4.apk
+          APK=Synodos-0.6.5.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep '^package:'
           sha256sum "$APK"
@@ -79,8 +77,8 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Synodos-0.6.4
-          path: Synodos-0.6.4.apk
+          name: Synodos-0.6.5
+          path: Synodos-0.6.5.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -89,12 +87,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG=v0.6.4-tracer7
+          TAG=v0.6.5-tracer7
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" Synodos-0.6.4.apk --clobber
+            gh release upload "$TAG" Synodos-0.6.5.apk --clobber
           else
-            gh release create "$TAG" Synodos-0.6.4.apk --target "$GITHUB_SHA" --prerelease \
-              --title "Synodos 0.6.4 (test build)" \
+            gh release create "$TAG" Synodos-0.6.5.apk --target "$GITHUB_SHA" --prerelease \
+              --title "Synodos 0.6.5 (test build)" \
               --notes "All permissions are asked for on one page at first launch. Creators: vpapaion (Synodos), Alexandre Vega (Pillion, the app it is built on), C0Newb (YammiC, research behind the bike screens). PolyForm Noncommercial 1.0.0. Test build, not yet verified on a motorcycle. Uninstall older test builds first."
           fi
 
@@ -107,7 +105,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Synodos-0.6.4
+          name: Synodos-0.6.5
           path: apk
       - name: Enable KVM
         run: |
