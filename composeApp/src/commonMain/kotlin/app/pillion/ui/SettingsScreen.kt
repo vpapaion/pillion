@@ -339,11 +339,10 @@ internal fun SettingsScreen(
 @Composable
 private fun SectionHeader(text: String) {
     Text(
-        text.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
+        text,
+        style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.primary,
-        letterSpacing = 0.8.sp,
         modifier = Modifier.padding(start = 6.dp, top = 8.dp, bottom = 8.dp),
     )
 }
@@ -353,6 +352,7 @@ private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), content = content)

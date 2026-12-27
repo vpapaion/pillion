@@ -48,10 +48,7 @@ class PhoneActivity : ComponentActivity() {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Calls & messages", "Κλήσεις και μηνύματα"), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                    TextButton(onClick = { finish() }) { Text(tr("Done", "Τέλος")) }
-                }
+                app.pillion.ui.ScreenTitle(tr("Calls & messages", "Κλήσεις και μηνύματα"), onBack = ::finish)
                 Text(tr("Use these controls while parked. Only active Android notifications appear here.", "Χειρίσου την εφαρμογή μόνο όταν είσαι σταθμευμένος. Εδώ εμφανίζονται οι ενεργές ειδοποιήσεις του Android."),
                     style = MaterialTheme.typography.bodyMedium)
             }
@@ -76,7 +73,7 @@ class PhoneActivity : ComponentActivity() {
                 Preference(tr("Messages", "Μηνύματα"), prefs.messages) { save(prefs.copy(messages = it)) }
                 Preference(tr("Message text on the bike's own screen", "Κείμενο μηνυμάτων στην οθόνη της μηχανής"), prefs.bodies, prefs.messages) { save(prefs.copy(bodies = it)) }
                 HorizontalDivider()
-                Preference(tr("Banners on Tracer 7", "Ειδοποιήσεις στο Tracer 7"), prefs.dashboard) { save(prefs.copy(dashboard = it)) }
+                Preference(tr("Banner over the map or app", "Μπάρα πάνω στον χάρτη ή την εφαρμογή"), prefs.dashboard) { save(prefs.copy(dashboard = it)) }
                 Preference(tr("Show notification titles", "Εμφάνιση τίτλων ειδοποιήσεων"), prefs.names, prefs.dashboard) {
                     save(prefs.copy(names = it))
                 }
