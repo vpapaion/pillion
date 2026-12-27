@@ -8,6 +8,7 @@ on:
       - agent/tracer7-standalone-live-map
       - agent/tracer7-bilingual
       - agent/tracer7-reliable
+      - agent/tracer7-synodos
   pull_request:
     branches:
       - main
@@ -60,39 +61,70 @@ jobs:
           ./gradlew --stacktrace :composeApp:testDebugUnitTest :composeApp:assembleDebug
 
       - name: Name APK
-        run: cp composeApp/build/outputs/apk/debug/composeApp-debug.apk Pillion-Tracer7-0.5.0.apk
+        run: cp composeApp/build/outputs/apk/debug/composeApp-debug.apk Synodos-0.6.0.apk
 
       - name: Check APK and tests
         run: |
-          APK=Pillion-Tracer7-0.5.0.apk
+          APK=Synodos-0.6.0.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep '^package:'
           sha256sum "$APK"
           python3 - <<'PYTHON'
           import glob, xml.etree.ElementTree as ET
           suites = [ET.parse(p).getroot() for p in glob.glob("composeApp/build/test-results/testDebugUnitTest/TEST-*.xml")]
-          assert any("PhoneAlertsTest" in s.get("name") for s in suites)
+          assert all(any(t in s.get("name") for s in suites) for t in ("PhoneAlertsTest", "YccuPacketsTest"))
           print("Unit test totals", {key: sum(int(s.get(key, 0)) for s in suites) for key in ["tests", "skipped", "errors", "failures"]})
           PYTHON
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Pillion-Tracer7-0.5.0
-          path: Pillion-Tracer7-0.5.0.apk
+          name: Synodos-0.6.0
+          path: Synodos-0.6.0.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish direct-download release
-        if: github.event_name == 'push' && github.ref_name == 'agent/tracer7-reliable'
+        if: github.event_name == 'push' && github.ref_name == 'agent/tracer7-synodos'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG=v0.5.0-tracer7
+          TAG=v0.6.0-tracer7
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" Pillion-Tracer7-0.5.0.apk --clobber
+            gh release upload "$TAG" Synodos-0.6.0.apk --clobber
           else
-            gh release create "$TAG" Pillion-Tracer7-0.5.0.apk --target "$GITHUB_SHA" --prerelease \
-              --title "Pillion Tracer 7 0.5.0 (test build)" \
-              --notes "Black screen instead of locking keeps a shared app on the dash (Android 14+, share a single app). Asks to share again at every unlock and when Pillion is opened. Waits for the bike, reopens dead Bluetooth links, 16 h sessions. Not yet verified on a motorcycle. Uninstall older test builds first."
+            gh release create "$TAG" Synodos-0.6.0.apk --target "$GITHUB_SHA" --prerelease \
+              --title "Synodos 0.6.0 (test build)" \
+              --notes "New name and home screen, Greek by default. New: calls, messages, music and weather on the bike's own screens (needs the bike's 6-character code). Based on Pillion, PolyForm Noncommercial 1.0.0. Test build, not yet verified on a motorcycle. Uninstall older test builds first."
           fi
+
+  screenshots:
+    needs: android
+    if: github.event_name == 'push' && github.ref_name == 'agent/tracer7-synodos'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Synodos-0.6.0
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python3 tools/capture_ui.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots/

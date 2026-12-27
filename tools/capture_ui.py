@@ -1,0 +1,56 @@
+"""Walks through the app on an emulator and saves a picture of every screen."""
+import pathlib, re, subprocess, time, xml.etree.ElementTree as ET
+
+OUT = pathlib.Path("screenshots"); OUT.mkdir(exist_ok=True)
+APP = "app.pillion.tracer7zoom"
+
+def adb(*a): return subprocess.run(["adb", *a], capture_output=True).stdout
+def shell(*a): return adb("shell", *a)
+
+def nodes():
+    shell("uiautomator", "dump", "/sdcard/w.xml")
+    try: return list(ET.fromstring(shell("cat", "/sdcard/w.xml")).iter("node"))
+    except ET.ParseError: return []
+
+def shot(name):
+    time.sleep(1.5)
+    (OUT / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
+    print("saved", name, flush=True)
+
+def tap(label, tries=4):
+    for _ in range(tries):
+        for n in nodes():
+            if label in n.get("text", "") or label in n.get("content-desc", ""):
+                x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+                shell("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(1.2)
+                return True
+        time.sleep(1)
+    print("NOT FOUND", label, [n.get("text") for n in nodes() if n.get("text")], flush=True)
+    return False
+
+def down(): shell("input", "swipe", "500", "1700", "500", "600", "400"); time.sleep(1)
+def back(): shell("input", "keyevent", "4"); time.sleep(1.2)
+
+adb("root"); time.sleep(3); adb("wait-for-device")
+shell("settings", "put", "secure", "disable_secure_windows", "1")  # emulator only, to see private screens
+shell("input", "keyevent", "82")
+print(adb("install", "-g", next(str(p) for p in pathlib.Path("apk").glob("*.apk"))).decode())
+adb("logcat", "-c")
+shell("cmd", "uimode", "night", "yes")
+shell("am", "start", "-W", "-n", APP + "/app.pillion.MainActivity"); time.sleep(5)
+shot("01-welcome")
+tap("Παράλειψη"); tap("Συμβατό με StreetCross"); shot("02-notice")
+tap("Κατάλαβα"); shot("03-home")
+tap("Εμφάνιση όλων", 1); tap("Χάρτης και διαδρομή"); shot("04-home-map")
+down(); tap("Βοήθεια", 2); down(); shot("05-home-bottom")
+tap("Οθόνες μηχανής"); shot("06-bike"); down(); shot("07-bike-bottom"); back()
+tap("Κλήσεις και μηνύματα"); shot("08-phone"); back()
+tap("Προορισμός"); shot("09-route"); back()
+tap("Ρυθμίσεις"); shot("10-settings"); down(); shot("11-settings"); down(); shot("12-settings"); down(); down(); shot("13-settings-end"); back()
+shell("cmd", "uimode", "night", "no"); time.sleep(2); shot("14-home-light")
+shell("settings", "put", "system", "font_scale", "1.5"); time.sleep(3); shot("15-home-large-text")
+shell("settings", "put", "system", "font_scale", "1.0")
+shell("settings", "put", "system", "accelerometer_rotation", "0"); shell("settings", "put", "system", "user_rotation", "1"); time.sleep(3); shot("16-home-landscape")
+crash = adb("logcat", "-d", "-b", "crash").decode(errors="replace")
+(OUT / "crash.txt").write_text(crash)
+print("CRASH LOG:", crash[-4000:] or "empty", flush=True)

@@ -19,8 +19,8 @@ class PocketActivity : Activity() {
             runCatching { startService(Intent(this, CaptureService::class.java).setAction(CaptureService.ACTION_POCKET)) }
         } else {
             Toast.makeText(this, tr(
-                "Allow Pillion to display over other apps, then try again.",
-                "Επίτρεψε στο Pillion την εμφάνιση πάνω από άλλες εφαρμογές και δοκίμασε ξανά.",
+                "Allow Synodos to display over other apps, then try again.",
+                "Επίτρεψε στο Synodos την εμφάνιση πάνω από άλλες εφαρμογές και δοκίμασε ξανά.",
             ), Toast.LENGTH_LONG).show()
             runCatching {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))

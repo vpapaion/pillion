@@ -30,7 +30,7 @@ internal fun ExperimentalDialog(onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 LanguagePicker()
                 Text(
-                    tr("Pillion is experimental and provided as-is — use it entirely at your own risk. Set your route before you ride and keep your eyes on the road; never interact with your phone while moving. Not affiliated with, or endorsed by, Yamaha or Garmin.", "Το Pillion είναι πειραματικό και παρέχεται ως έχει. Το χρησιμοποιείς με δική σου ευθύνη. Ρύθμισε τη διαδρομή πριν ξεκινήσεις. Κράτα την προσοχή σου στον δρόμο και μη χειρίζεσαι το κινητό εν κινήσει. Η εφαρμογή δεν συνδέεται με τη Yamaha ή την Garmin και δεν έχει την έγκρισή τους."),
+                    tr("Synodos is experimental and provided as-is — use it entirely at your own risk. Set your route before you ride and keep your eyes on the road; never interact with your phone while moving. Not affiliated with, or endorsed by, Yamaha or Garmin.", "Το Synodos είναι πειραματικό και παρέχεται ως έχει. Το χρησιμοποιείς με δική σου ευθύνη. Ρύθμισε τη διαδρομή πριν ξεκινήσεις. Κράτα την προσοχή σου στον δρόμο και μη χειρίζεσαι το κινητό εν κινήσει. Η εφαρμογή δεν συνδέεται με τη Yamaha ή την Garmin και δεν έχει την έγκρισή τους."),
                 )
             }
         },
@@ -49,7 +49,7 @@ internal fun UpdateDialog(update: UpdateInfo, onUpdate: () -> Unit, onDismiss: (
         title = { Text(tr("Update available", "Διαθέσιμη ενημέρωση")) },
         text = {
             Column {
-                Text(tr("Pillion ${update.version} is available.", "Διατίθεται το Pillion ${update.version}."))
+                Text(tr("Synodos ${update.version} is available.", "Διατίθεται το Synodos ${update.version}."))
                 if (update.notes.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
                     Text(

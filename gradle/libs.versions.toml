@@ -26,6 +26,9 @@ bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk15to18", version.ref 
 conscrypt-android = { module = "org.conscrypt:conscrypt-android", version.ref = "conscrypt" }
 smartdevicelink-android = { module = "com.smartdevicelink:sdl_android", version.ref = "sdl" }
 
+# QR scanner of Google Play services: needs no camera permission.
+play-code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version = "16.1.0" }
+
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
 composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }

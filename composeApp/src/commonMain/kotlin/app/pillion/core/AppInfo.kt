@@ -2,6 +2,9 @@ package app.pillion.core
 
 /** Static facts about this build. */
 object AppInfo {
+    /** The product name shown to riders. The code keeps the name of the project it is based on, Pillion. */
+    const val NAME = "Synodos"
+
     /**
      * The user-facing version, sourced from **each platform's own build config** — Android's
      * `versionName` (via `BuildConfig`) and iOS's `CFBundleShortVersionString`. So the platforms

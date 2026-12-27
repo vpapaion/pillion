@@ -546,10 +546,10 @@ class CaptureService : Service() {
     private fun buildNotification(text: String): Notification {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Pillion", NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel(CHANNEL_ID, "Synodos", NotificationManager.IMPORTANCE_LOW),
             )
             Notification.Builder(this, CHANNEL_ID)
-                .setContentTitle(tr("Pillion — mirroring to dash", "Pillion — προβολή στο καντράν"))
+                .setContentTitle(tr("Synodos — mirroring to dash", "Synodos — προβολή στο καντράν"))
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_menu_share)
                 .apply {
@@ -570,7 +570,7 @@ class CaptureService : Service() {
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
-                .setContentTitle(tr("Pillion — mirroring to dash", "Pillion — προβολή στο καντράν"))
+                .setContentTitle(tr("Synodos — mirroring to dash", "Synodos — προβολή στο καντράν"))
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_menu_share)
                 .build()

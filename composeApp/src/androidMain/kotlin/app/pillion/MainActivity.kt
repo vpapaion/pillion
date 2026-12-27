@@ -85,13 +85,45 @@ class MainActivity : ComponentActivity() {
             }.values.all { it }) launchSession()
     }
 
-    /** One permission: the black screen, and opening the share dialog by itself after unlock. */
-    private val needsOverlay = mutableStateOf(false)
+    /** What still needs doing in Android's settings; re-read whenever the rider comes back. */
+    private val setup = mutableStateOf<List<app.pillion.ui.SetupItem>>(emptyList())
+
+    private val routeName = mutableStateOf<String?>(null)
+
+    private fun missingSetup() = buildList {
+        val listeners = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
+        if (!listeners.contains(packageName)) add(app.pillion.ui.SetupItem(
+            tr("Notification access", "Πρόσβαση στις ειδοποιήσεις"),
+            tr("For Google Maps directions, calls and music.", "Για οδηγίες Google Maps, κλήσεις και μουσική."),
+            ::openNotificationAccessSettings))
+        if (app.pillion.android.PocketScreen.supported() && !app.pillion.android.PocketScreen.allowed(this@MainActivity)) add(app.pillion.ui.SetupItem(
+            tr("Black screen and quick return", "Μαύρη οθόνη και γρήγορη επαναφορά"),
+            tr("Allow display over other apps.", "Επίτρεψε την εμφάνιση πάνω από άλλες εφαρμογές."),
+            { startActivity(Intent(this@MainActivity, app.pillion.android.PocketActivity::class.java)) }))
+        if (getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName) == false) add(app.pillion.ui.SetupItem(
+            tr("Battery without restrictions", "Μπαταρία χωρίς περιορισμούς"),
+            tr("So the ride is not cut off with the screen off.", "Για να μη διακόπτεται με κλειστή οθόνη."),
+            ::openBatterySettings))
+    }
+
+    @android.annotation.SuppressLint("BatteryLife")
+    private fun openBatterySettings() {
+        runCatching {
+            startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName")))
+        }.onFailure { runCatching { startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } }
+    }
 
     /** Opening Pillion is what riders try first when the app is gone from the dash, so make it work. */
     override fun onResume() {
         super.onResume()
-        needsOverlay.value = app.pillion.android.PocketScreen.supported() && !app.pillion.android.PocketScreen.allowed(this)
+        setup.value = missingSetup()
+        app.pillion.android.nav.RouteNavigationState.restore(applicationContext)
+        routeName.value = when (val route = app.pillion.android.nav.RouteNavigationState.status) {
+            is app.pillion.android.nav.RouteNavigationState.Status.Active -> route.route.destinationName
+            is app.pillion.android.nav.RouteNavigationState.Status.Calculating -> route.destinationName
+            else -> null
+        }
+        app.pillion.android.bike.BikeLinkService.startIfEnabled(this)
         if (CaptureService.captureLost.value && CaptureService.claimPrompt()) resumeCapture()
     }
 
@@ -122,6 +154,7 @@ class MainActivity : ComponentActivity() {
         dashSetup = dash
         setContent {
             val captureLost by CaptureService.captureLost.collectAsState()
+            val bikeLink by app.pillion.android.bike.BikeLinkService.state.collectAsState()
             App(
                 controllerFor = ::controllerFor,
                 updateChecker = updateChecker,
@@ -130,14 +163,15 @@ class MainActivity : ComponentActivity() {
                 googleMapsOverlaySupported = true,
                 onOpenNotificationAccess = ::openNotificationAccessSettings,
                 onExportDiagnosticLog = ::exportDiagnosticLog,
-                onOpenPhone = { startActivity(Intent(this, app.pillion.android.PhoneActivity::class.java)) },
-                onResumeCapture = if (captureLost) ::resumeCapture else null,
-                onBlackScreen = if (needsOverlay.value) ({
-                    startActivity(Intent(this, app.pillion.android.PocketActivity::class.java))
-                }) else null,
-                onOpenRoutePlanner = {
-                    startActivity(Intent(this, app.pillion.android.nav.RoutePlannerActivity::class.java))
-                },
+                home = app.pillion.ui.HomeExtras(
+                    setup = setup.value,
+                    bikeLink = bikeLink,
+                    onOpenBikeLink = { startActivity(Intent(this, app.pillion.android.bike.BikeLinkActivity::class.java)) },
+                    onOpenPhone = { startActivity(Intent(this, app.pillion.android.PhoneActivity::class.java)) },
+                    onOpenRoutePlanner = { startActivity(Intent(this, app.pillion.android.nav.RoutePlannerActivity::class.java)) },
+                    routeName = routeName.value,
+                    onResumeCapture = if (captureLost) ::resumeCapture else null,
+                ),
             )
         }
     }
@@ -243,10 +277,10 @@ class MainActivity : ComponentActivity() {
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, tr("Pillion diagnostic log (${AppInfo.VERSION})", "Διαγνωστικά Pillion (${AppInfo.VERSION})"))
+                putExtra(Intent.EXTRA_SUBJECT, tr("Synodos diagnostic log (${AppInfo.VERSION})", "Διαγνωστικά Synodos (${AppInfo.VERSION})"))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            startActivity(Intent.createChooser(intent, tr("Share Pillion diagnostic log", "Κοινοποίηση διαγνωστικών Pillion")))
+            startActivity(Intent.createChooser(intent, tr("Share Synodos diagnostic log", "Κοινοποίηση διαγνωστικών Synodos")))
         }
     }
 }

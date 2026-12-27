@@ -62,7 +62,7 @@ class PhoneActivity : ComponentActivity() {
                         Text(if (online) tr("Notification access connected", "Η πρόσβαση στις ειδοποιήσεις είναι ενεργή") else tr("Notification access required", "Απαιτείται πρόσβαση στις ειδοποιήσεις"),
                             fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(6.dp))
-                        Text(tr("Android grants access to all notifications. Pillion filters calls, messages and Maps on this phone. No inbox history is saved.", "Το Android παρέχει πρόσβαση σε όλες τις ειδοποιήσεις. Το Pillion φιλτράρει τοπικά κλήσεις, μηνύματα και οδηγίες Google Maps. Δεν αποθηκεύει ιστορικό μηνυμάτων."),
+                        Text(tr("Android grants access to all notifications. Synodos filters calls, messages and Maps on this phone. No inbox history is saved.", "Το Android παρέχει πρόσβαση σε όλες τις ειδοποιήσεις. Το Synodos φιλτράρει τοπικά κλήσεις, μηνύματα και οδηγίες Google Maps. Δεν αποθηκεύει ιστορικό μηνυμάτων."),
                             style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = {
                             runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
@@ -74,6 +74,7 @@ class PhoneActivity : ComponentActivity() {
             item {
                 Preference(tr("Calls", "Κλήσεις"), prefs.calls) { save(prefs.copy(calls = it)) }
                 Preference(tr("Messages", "Μηνύματα"), prefs.messages) { save(prefs.copy(messages = it)) }
+                Preference(tr("Message text on the bike's own screen", "Κείμενο μηνυμάτων στην οθόνη της μηχανής"), prefs.bodies, prefs.messages) { save(prefs.copy(bodies = it)) }
                 HorizontalDivider()
                 Preference(tr("Banners on Tracer 7", "Ειδοποιήσεις στο Tracer 7"), prefs.dashboard) { save(prefs.copy(dashboard = it)) }
                 Preference(tr("Show notification titles", "Εμφάνιση τίτλων ειδοποιήσεων"), prefs.names, prefs.dashboard) {
@@ -85,7 +86,7 @@ class PhoneActivity : ComponentActivity() {
             item {
                 Text(tr("Active notifications (", "Ενεργές ειδοποιήσεις (") + active.size + ")", style = MaterialTheme.typography.titleMedium)
                 Text(if (!prefs.calls && !prefs.messages) tr("Enable calls or messages above.", "Ενεργοποίησε τις κλήσεις ή τα μηνύματα παραπάνω.")
-                    else if (!online) tr("Allow notification access for Pillion Zoom.", "Επίτρεψε στο Pillion Zoom την πρόσβαση στις ειδοποιήσεις.")
+                    else if (!online) tr("Allow notification access for Synodos.", "Επίτρεψε στο Synodos την πρόσβαση στις ειδοποιήσεις.")
                     else if (active.isEmpty()) tr("No active calls or messages.", "Δεν υπάρχουν ενεργές κλήσεις ή μηνύματα.")
                     else tr("Available actions are supplied by each app. Swipe the buttons to see more.", "Οι ενέργειες εξαρτώνται από την εφαρμογή. Σύρε τα κουμπιά οριζόντια για περισσότερες επιλογές."),
                     style = MaterialTheme.typography.bodySmall)

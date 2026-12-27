@@ -161,7 +161,7 @@ class SdlService : Service() {
             )
         }
         val n = Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle(tr("Pillion — connecting to dash", "Pillion — σύνδεση με το καντράν"))
+            .setContentTitle(tr("Synodos — connecting to dash", "Synodos — σύνδεση με το καντράν"))
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

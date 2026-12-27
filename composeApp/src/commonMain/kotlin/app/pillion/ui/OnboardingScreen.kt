@@ -58,7 +58,7 @@ import org.jetbrains.compose.resources.painterResource
 
 /** The app's own product name. (StreetCross / Motorize are Garmin's apps — used only as compatibility
  *  labels on the bike cards, never as our brand.) */
-private const val BRAND = "Pillion"
+private const val BRAND = "Synodos"
 
 /**
  * First-run onboarding: a paged intro that explains what the app does and how it connects, ending with
@@ -139,7 +139,7 @@ private fun WelcomePage() {
     ) {
         Image(
             painter = painterResource(Res.drawable.app_icon),
-            contentDescription = "Pillion",
+            contentDescription = "Synodos",
             modifier = Modifier.size(120.dp).clip(RoundedCornerShape(28.dp)),
         )
         Spacer(Modifier.height(28.dp))
@@ -217,7 +217,7 @@ private fun SelectionPage(profiles: List<HeadUnitProfile>, onSelect: (HeadUnitPr
 @Composable
 private fun TrademarkNotice() {
     Text(
-        tr("Yamaha, StreetCross and Motorize are trademarks of their respective owners. Pillion is an independent project and is not affiliated with, endorsed, or sponsored by them.", "Τα Yamaha, StreetCross και Motorize είναι εμπορικά σήματα των αντίστοιχων κατόχων τους. Το Pillion είναι ανεξάρτητο έργο χωρίς σύνδεση, έγκριση ή χορηγία από τους κατόχους."),
+        tr("Yamaha, StreetCross and Motorize are trademarks of their respective owners. Synodos is an independent project and is not affiliated with, endorsed, or sponsored by them.", "Τα Yamaha, StreetCross και Motorize είναι εμπορικά σήματα των αντίστοιχων κατόχων τους. Το Synodos είναι ανεξάρτητο έργο χωρίς σύνδεση, έγκριση ή χορηγία από τους κατόχους."),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
         textAlign = TextAlign.Center,

@@ -158,7 +158,7 @@ class ScreenOffGoogleMapsScreenSource(
 
     private fun fallbackFrame(): ByteArray {
         canvas.drawColor(Color.rgb(7, 10, 14))
-        canvas.drawText("PILLION", 12f, 20f, labelPaint)
+        canvas.drawText("SYNODOS", 12f, 20f, labelPaint)
         canvas.drawText(tr("Recovering — hold on", "Επαναφορά προβολής…"), 12f, 44f, titlePaint)
         return ByteArrayOutputStream().use { out ->
             bitmap.compress(Bitmap.CompressFormat.JPEG, 60, out)
@@ -271,19 +271,19 @@ class ScreenOffGoogleMapsScreenSource(
                     renderer.drawPanel(
                         canvas, WIDTH, HEIGHT,
                         GoogleMapsDirection(text, NavFormat.distance(g.metersToNext), next.maneuver),
-                        tr("PILLION NAV", "ΠΛΟΗΓΗΣΗ"),
+                        tr("SYNODOS NAV", "ΠΛΟΗΓΗΣΗ"),
                     )
                     drawTripStrip(g.remainingMeters, g.remainingSeconds)
                 } else {
-                    navMessage(tr("PILLION NAV", "ΠΛΟΗΓΗΣΗ"), tr("Route ready", "Διαδρομή έτοιμη"), status.route.destinationName)
+                    navMessage(tr("SYNODOS NAV", "ΠΛΟΗΓΗΣΗ"), tr("Route ready", "Διαδρομή έτοιμη"), status.route.destinationName)
                 }
             }
             is RouteNavigationState.Status.Calculating ->
-                navMessage(tr("PILLION NAV", "ΠΛΟΗΓΗΣΗ"), tr("Calculating route…", "Υπολογισμός διαδρομής…"), status.destinationName)
+                navMessage(tr("SYNODOS NAV", "ΠΛΟΗΓΗΣΗ"), tr("Calculating route…", "Υπολογισμός διαδρομής…"), status.destinationName)
             is RouteNavigationState.Status.Failed ->
-                navMessage(tr("PILLION NAV", "ΠΛΟΗΓΗΣΗ"), tr("No route yet", "Χωρίς διαδρομή"), status.message)
+                navMessage(tr("SYNODOS NAV", "ΠΛΟΗΓΗΣΗ"), tr("No route yet", "Χωρίς διαδρομή"), status.message)
             is RouteNavigationState.Status.Arrived ->
-                navMessage(tr("PILLION NAV", "ΠΛΟΗΓΗΣΗ"), tr("Arrived", "Άφιξη"), status.destinationName)
+                navMessage(tr("SYNODOS NAV", "ΠΛΟΗΓΗΣΗ"), tr("Arrived", "Άφιξη"), status.destinationName)
             RouteNavigationState.Status.Idle -> Unit
         }
         if (!hasLiveMap && status !is RouteNavigationState.Status.Active) {
@@ -327,7 +327,7 @@ class ScreenOffGoogleMapsScreenSource(
         val signature = "plain|${app.pillion.core.Language.greek}"
         cachedScreenOffFrame?.let { if (signature == lastDirectionSignature) return it }
         canvas.drawColor(Color.rgb(7, 10, 14))
-        canvas.drawText("PILLION", 16f, 28f, pausedLabelPaint)
+        canvas.drawText("SYNODOS", 16f, 28f, pausedLabelPaint)
         titlePaint.textSize = 21f
         drawWrapped(tr("Phone locked", "Το κινητό κλειδώθηκε"), 16f, 92f, WIDTH - 32f, 1, titlePaint, 26f)
         detailPaint.textSize = 16f
@@ -365,7 +365,7 @@ class ScreenOffGoogleMapsScreenSource(
 
         // Paused gets the literal, actionable message up top — clear of the arrow/distance below —
         // instead of a status footer that would collide with them.
-        val label = if (paused) tr("APP PAUSED — UNLOCK & SHARE AGAIN", "ΠΑΥΣΗ — ΞΕΚΛΕΙΔΩΣΕ ΚΑΙ ΕΠΙΤΡΕΨΕ ΞΑΝΑ") else tr("PILLION • SCREEN OFF", "PILLION • ΚΛΕΙΣΤΗ ΟΘΟΝΗ")
+        val label = if (paused) tr("APP PAUSED — UNLOCK & SHARE AGAIN", "ΠΑΥΣΗ — ΞΕΚΛΕΙΔΩΣΕ ΚΑΙ ΕΠΙΤΡΕΨΕ ΞΑΝΑ") else tr("SYNODOS • SCREEN OFF", "SYNODOS • ΚΛΕΙΣΤΗ ΟΘΟΝΗ")
         canvas.drawText(label, 12f, 14f, if (paused) pausedLabelPaint else labelPaint)
 
         if (!panelDrawn && hasLiveMap) {
@@ -399,7 +399,7 @@ class ScreenOffGoogleMapsScreenSource(
                 }
             } else {
                 detailPaint.textSize = 11f
-                canvas.drawText(tr("Check Notification access for Pillion Zoom.", "Έλεγξε την πρόσβαση του Pillion στις ειδοποιήσεις."), left, 132f, detailPaint)
+                canvas.drawText(tr("Check Notification access for Synodos.", "Έλεγξε την πρόσβαση του Synodos στις ειδοποιήσεις."), left, 132f, detailPaint)
                 canvas.drawText(tr("Then start an active route in Google Maps.", "Ξεκίνησε διαδρομή στο Google Maps."), left, 150f, detailPaint)
             }
         }

@@ -10,6 +10,14 @@ interface SettingsStore {
     fun frameLimit(): Int = 15
     fun setFrameLimit(value: Int) {}
 
+    /** The safety notice has been read and accepted on this phone. */
+    fun noticeAccepted(): Boolean = false
+    fun setNoticeAccepted() {}
+
+    /** Last choice on the home screen: the app's own map instead of a shared app. */
+    fun mapFirst(): Boolean = false
+    fun setMapFirst(value: Boolean) {}
+
     fun themeMode(): ThemeMode
     fun setThemeMode(mode: ThemeMode)
 

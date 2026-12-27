@@ -34,6 +34,7 @@ kotlin {
             implementation(libs.conscrypt.android)
             // SDL "Path B": USB/AOA full-motion H.264 to USB head units (Tracer etc.).
             implementation(libs.smartdevicelink.android)
+            implementation(libs.play.code.scanner)
         }
         commonMain.dependencies {
             implementation(compose.runtime)
@@ -93,8 +94,8 @@ android {
         applicationId = "app.pillion.tracer7zoom"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 19
-        versionName = "0.5.0-tracer7"
+        versionCode = 20
+        versionName = "0.6.0-tracer7"
     }
     // Exposes VERSION_NAME so AppInfo.VERSION reads the build's own version (not a hardcoded copy).
     buildFeatures {

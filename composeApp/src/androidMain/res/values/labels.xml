@@ -1,1 +1,6 @@
-<resources><string name="pillion_route">Pillion route</string><string name="pillion_listener">Pillion Zoom • Maps, calls and messages</string></resources>
+<resources>
+    <!-- Greek is the default language of the app. -->
+    <string name="app_name">Synodos</string>
+    <string name="pillion_route">Synodos: προορισμός</string>
+    <string name="pillion_listener">Synodos: χάρτες, κλήσεις και μηνύματα</string>
+</resources>
