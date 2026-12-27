@@ -73,7 +73,7 @@ class BikeLinkService : Service() {
             return START_NOT_STICKY
         }
         val code = store.code
-        if (foreground.isFailure || code == null || BikeLinkStore.missing(this).isNotEmpty()) {
+        if (foreground.isFailure || BikeLinkStore.missing(this).isNotEmpty()) {
             foreground.exceptionOrNull()?.let { DiagnosticLog.w(TAG, "bike link: cannot start", it) }
             stopSelf()
             return START_NOT_STICKY
@@ -89,12 +89,13 @@ class BikeLinkService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
-        if (_state.value != BikeLinkState.WRONG_CODE) _state.value = BikeLinkState.OFF
+        if (!_state.value.failed) _state.value = BikeLinkState.OFF
         super.onDestroy()
     }
 
-    private suspend fun stayConnected(code: PairingCode) {
+    private suspend fun stayConnected(code: PairingCode?) {
         var lastSeen = SystemClock.elapsedRealtime()
+        var silent = 0
         while (scope.isActive) {
             if (!bluetoothOn()) {
                 show(BikeLinkState.BLUETOOTH_OFF)
@@ -102,18 +103,22 @@ class BikeLinkService : Service() {
                 continue
             }
             show(BikeLinkState.SEARCHING)
-            val bike = findBike(code.ccuId)
+            val bike = findBike(code?.ccuId)
             if (bike != null) {
+                if (!pair(bike)) return giveUp(BikeLinkState.NOT_PAIRED)
                 show(BikeLinkState.CONNECTING)
                 val gatt = BikeGatt(this, bike)
                 try {
                     gatt.open()
                     session(gatt, code)
+                    silent = 0
                 } catch (e: WrongCodeException) {
-                    show(BikeLinkState.WRONG_CODE)
-                    store.enabled = false // asking again with the same code would only be refused again
-                    stopSelf()
-                    return
+                    return giveUp(BikeLinkState.WRONG_CODE)
+                } catch (e: UnsupportedBikeException) {
+                    return giveUp(BikeLinkState.UNSUPPORTED)
+                } catch (e: NoAnswerException) {
+                    // Once can be a bad moment (the bike still starting up); twice is an answer.
+                    if (++silent >= 2) return giveUp(BikeLinkState.CODE_NEEDED)
                 } catch (e: CancellationException) {
                     if (e !is TimeoutCancellationException) throw e
                     DiagnosticLog.w(TAG, "bike link: timed out")
@@ -135,19 +140,50 @@ class BikeLinkService : Service() {
         }
     }
 
+    /** Ends the attempt with a reason: repeating it would only be refused, or ask the rider, again. */
+    private fun giveUp(reason: BikeLinkState) {
+        DiagnosticLog.w(TAG, "bike link: stopped ($reason)")
+        show(reason)
+        store.enabled = false
+        stopSelf()
+    }
+
+    /** Uses the existing pairing; otherwise Android and the bike both show a number to confirm. */
+    @SuppressLint("MissingPermission")
+    private suspend fun pair(bike: BluetoothDevice): Boolean {
+        if (bike.bondState == BluetoothDevice.BOND_BONDED) return true
+        DiagnosticLog.d(TAG, "bike link: not paired over this address yet; asking")
+        show(BikeLinkState.PAIRING)
+        if (bike.bondState == BluetoothDevice.BOND_NONE && !bike.createBond()) return false
+        return withTimeoutOrNull(PAIRING_MS) {
+            delay(1_500)
+            while (bike.bondState == BluetoothDevice.BOND_BONDING) delay(500)
+            bike.bondState == BluetoothDevice.BOND_BONDED
+        } ?: false
+    }
+
     private fun bluetoothOn() = getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
 
     @SuppressLint("MissingPermission")
-    private suspend fun findBike(ccuId: String): BluetoothDevice? {
+    private suspend fun findBike(ccuId: String?): BluetoothDevice? {
+        val paired = store.pairedBike()
+        val pairedName = store.pairedBikeName()
         val scanner = getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner ?: return null
         var callback: ScanCallback? = null
-        return try {
+        val seen = try {
             withTimeoutOrNull(SCAN_MS) {
                 suspendCancellableCoroutine<BluetoothDevice?> { found ->
                     val listener = object : ScanCallback() {
                         override fun onScanResult(type: Int, result: ScanResult) {
                             val name = result.scanRecord?.deviceName ?: runCatching { result.device.name }.getOrNull()
-                            if (PairingCode.idFromDeviceName(name) == ccuId && found.isActive) found.resume(result.device)
+                            // With a paired bike or a known ID, a stranger's bike alongside never matches.
+                            val match = when {
+                                paired != null && result.device.address == paired.address -> true
+                                ccuId != null -> PairingCode.idFromDeviceName(name) == ccuId
+                                pairedName != null -> name == pairedName
+                                else -> false
+                            }
+                            if (match && found.isActive) found.resume(result.device)
                         }
 
                         override fun onScanFailed(errorCode: Int) {
@@ -164,23 +200,47 @@ class BikeLinkService : Service() {
         } finally {
             callback?.let { runCatching { scanner.stopScan(it) } }
         }
+        DiagnosticLog.d(TAG, "bike link: scan ${if (seen != null) "found the bike" else "found nothing"}, paired=${paired != null}")
+        // A bike that is already paired may not announce itself; try its known address directly.
+        return seen ?: paired
     }
 
     private class WrongCodeException : Exception()
+    private class NoAnswerException : Exception()
 
     /** Runs until the connection drops. */
-    private suspend fun session(gatt: BikeGatt, code: PairingCode) = coroutineScope {
+    private suspend fun session(gatt: BikeGatt, code: PairingCode?) = coroutineScope {
         val accepted = CompletableDeferred<Boolean>()
         val listening = launch {
-            for (data in gatt.incoming) {
-                val event = YccuPackets.parse(data) ?: continue
-                if (event is BikeEvent.Authenticated) accepted.complete(event.accepted)
-                else launch { attempt { answer(gatt, event) } }
+            try {
+                val logged = HashSet<Int>()
+                for (data in gatt.incoming) {
+                    val command = YccuPackets.command(data)
+                    if (logged.add(command)) DiagnosticLog.d(TAG, "bike link: received 0x${command.toString(16)} (${data.size} bytes)")
+                    val event = YccuPackets.parse(data) ?: continue
+                    // Without a code, the bike asking this phone for something is the sign it was accepted.
+                    if (code == null) accepted.complete(true)
+                    if (event is BikeEvent.Authenticated) accepted.complete(event.accepted)
+                    else launch { attempt { answer(gatt, event) } }
+                }
+            } finally {
+                accepted.completeExceptionally(java.io.IOException("connection ended"))
             }
         }
-        gatt.sendLong(YccuPackets.authenticate(code.ccuId, code.passkey))
-        if (!withTimeout(8_000) { accepted.await() }) throw WrongCodeException()
-        gatt.send(YccuPackets.identify(nextId()))
+        if (code != null) {
+            gatt.sendLong(YccuPackets.authenticate(code.ccuId, code.passkey))
+            if (!withTimeout(8_000) { accepted.await() }) throw WrongCodeException()
+            gatt.send(YccuPackets.identify(nextId()))
+        } else {
+            val answered = try {
+                gatt.send(YccuPackets.identify(nextId()))
+                withTimeoutOrNull(ANSWER_MS) { accepted.await() }
+            } catch (e: java.io.IOException) {
+                DiagnosticLog.w(TAG, "bike link: closed before answering: ${e.message}")
+                null
+            }
+            if (answered != true) throw NoAnswerException()
+        }
         show(BikeLinkState.CONNECTED)
         DiagnosticLog.d(TAG, "bike link: connected")
         val feeding = launch { feed(gatt) }
@@ -359,6 +419,8 @@ class BikeLinkService : Service() {
         private const val CHANNEL = "bike-link"
         private const val NOTIFICATION_ID = 5
         private const val SCAN_MS = 12_000L
+        private const val PAIRING_MS = 40_000L
+        private const val ANSWER_MS = 12_000L
         private const val GIVE_UP_MS = 30L * 60 * 1000
         private const val MUSIC_REFRESH_MS = 10_000L
         const val ACTION_STOP = "app.pillion.action.BIKE_LINK_STOP"
@@ -375,6 +437,6 @@ class BikeLinkService : Service() {
             }.onFailure { DiagnosticLog.w(TAG, "bike link: start refused", it) }
         }
 
-        internal fun clearWrongCode() { if (_state.value == BikeLinkState.WRONG_CODE) _state.value = BikeLinkState.OFF }
+        internal fun clearResult() { if (_state.value.failed) _state.value = BikeLinkState.OFF }
     }
 }

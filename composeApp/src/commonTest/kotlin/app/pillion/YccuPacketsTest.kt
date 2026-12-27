@@ -72,4 +72,18 @@ class YccuPacketsTest {
         assertNull(PairingCode.read("https://example.com/something", null))
         assertFalse(PairingCode(id, "XY1234").toString().contains("XY1234"))
     }
+
+    @Test fun theBikeIsFoundByNameWithoutKnowingItsId() {
+        assertTrue(PairingCode.isBikeName("YCCU_ABCDEF12345678"))
+        assertTrue(PairingCode.isBikeName("YSCCU_1"))
+        assertFalse(PairingCode.isBikeName("Galaxy Buds"))
+        assertFalse(PairingCode.isBikeName(null))
+    }
+
+    @Test fun failedStatesAreNotRunning() {
+        assertFalse(BikeLinkState.CODE_NEEDED.running)
+        assertFalse(BikeLinkState.OFF.running)
+        assertTrue(BikeLinkState.SEARCHING.running)
+        assertTrue(BikeLinkState.CONNECTED.running)
+    }
 }
