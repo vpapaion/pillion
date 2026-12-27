@@ -1,14 +1,10 @@
 package app.pillion.android.bike
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.pillion.android.AndroidSettingsStore
+import app.pillion.android.AppPermissions
 import app.pillion.android.DiagnosticLog
 import app.pillion.core.bike.BikeLinkState
 import app.pillion.core.bike.PairingCode
@@ -66,11 +62,6 @@ class BikeLinkActivity : ComponentActivity() {
     private var useCode by mutableStateOf(false)
     private var message by mutableStateOf<String?>(null)
 
-    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (BikeLinkStore.missing(this).isEmpty()) { refreshBike(); if (bikeName != null || useCode) connect() }
-        else message = tr("Allow Bluetooth access so the bike can be found.", "Επίτρεψε την πρόσβαση Bluetooth για να βρεθεί η μηχανή.")
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) // the code must not reach the dash or screenshots
@@ -81,8 +72,6 @@ class BikeLinkActivity : ComponentActivity() {
         else ccuId = store.pairedBikeId().orEmpty()
         val theme = AndroidSettingsStore(this).themeMode()
         setContent { PillionTheme(theme) { Screen() } }
-        // Asked once, together, on arrival: without it not even the paired bike's name can be read.
-        if (savedInstanceState == null && BikeLinkStore.missing(this).isNotEmpty()) askOrConnect()
     }
 
     override fun onResume() {
@@ -125,10 +114,7 @@ class BikeLinkActivity : ComponentActivity() {
 
     private fun askOrConnect() {
         message = null
-        val wanted = BikeLinkStore.missing(this).toMutableList()
-        if (wanted.isEmpty()) return connect()
-        if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
-        permissions.launch(wanted.toTypedArray())
+        if (BikeLinkStore.missing(this).isEmpty()) connect() else AppPermissions.open(this)
     }
 
     private fun connect() {
@@ -173,12 +159,6 @@ class BikeLinkActivity : ComponentActivity() {
         val state by BikeLinkService.state.collectAsState()
         val progress by BikeLinkService.progress.collectAsState()
         val on = state.running
-        var answering by remember {
-            mutableStateOf(Build.VERSION.SDK_INT >= 26 &&
-                checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED)
-        }
-        val askAnswering = androidx.activity.compose.rememberLauncherForActivityResult(
-            ActivityResultContracts.RequestPermission()) { answering = it }
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -236,14 +216,6 @@ class BikeLinkActivity : ComponentActivity() {
             TextButton(onClick = { DiagnosticLog.share(this@BikeLinkActivity) }) { Text(tr("Share the log", "Κοινοποίηση αρχείου καταγραφής")) }
             message?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
 
-            if (Build.VERSION.SDK_INT >= 26 && !answering) InfoCard {
-                Text(tr("Answer from the handlebar", "Απάντηση από το τιμόνι"), fontWeight = FontWeight.SemiBold)
-                Text(tr("Lets the bike's buttons answer and end calls.", "Τα κουμπιά της μηχανής θα απαντούν και θα τερματίζουν κλήσεις."),
-                    style = MaterialTheme.typography.bodySmall)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { askAnswering.launch(Manifest.permission.ANSWER_PHONE_CALLS) }) { Text(tr("Allow", "Να επιτρέπεται")) }
-                }
-            }
             Text(tr("What is shown is chosen in Calls & messages. Music needs notification access. For weather, your approximate position is sent to open-meteo.com. The code stays on this phone.",
                 "Το τι εμφανίζεται το επιλέγεις στις «Κλήσεις και μηνύματα». Η μουσική χρειάζεται πρόσβαση στις ειδοποιήσεις. Για τον καιρό στέλνεται η κατά προσέγγιση θέση σου στο open-meteo.com. Ο κωδικός μένει σε αυτό το κινητό."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -69,6 +69,7 @@ class HomeExtras(
     val onOpenRoutePlanner: (() -> Unit)? = null,
     val onResumeCapture: (() -> Unit)? = null,
     val routeName: String? = null,
+    val onOpenPermissions: (() -> Unit)? = null,
 )
 
 @Composable

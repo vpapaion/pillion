@@ -1,9 +1,7 @@
 package app.pillion.android
 
 import app.pillion.core.tr
-import android.content.Intent
 import android.os.Bundle
-import android.provider.Settings
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -52,19 +50,16 @@ class PhoneActivity : ComponentActivity() {
                 Text(tr("Use these controls while parked. Only active Android notifications appear here.", "Χειρίσου την εφαρμογή μόνο όταν είσαι σταθμευμένος. Εδώ εμφανίζονται οι ενεργές ειδοποιήσεις του Android."),
                     style = MaterialTheme.typography.bodyMedium)
             }
-            item {
+            if (!online) item {
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                     Column(Modifier.padding(16.dp)) {
-                        Text(if (online) tr("Notification access connected", "Η πρόσβαση στις ειδοποιήσεις είναι ενεργή") else tr("Notification access required", "Απαιτείται πρόσβαση στις ειδοποιήσεις"),
+                        Text(tr("Notification access required", "Απαιτείται πρόσβαση στις ειδοποιήσεις"),
                             fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(6.dp))
                         Text(tr("Android grants access to all notifications. Synodos filters calls, messages and Maps on this phone. No inbox history is saved.", "Το Android παρέχει πρόσβαση σε όλες τις ειδοποιήσεις. Το Synodos φιλτράρει τοπικά κλήσεις, μηνύματα και οδηγίες Google Maps. Δεν αποθηκεύει ιστορικό μηνυμάτων."),
                             style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = {
-                            runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                                .onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
-                        }) { Text(if (online) tr("Manage access", "Διαχείριση πρόσβασης") else tr("Grant access", "Παραχώρηση πρόσβασης")) }
+                        TextButton(onClick = { AppPermissions.open(this@PhoneActivity) }) { Text(tr("Permissions", "Άδειες")) }
                     }
                 }
             }

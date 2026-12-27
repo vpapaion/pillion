@@ -6,6 +6,15 @@ All notable changes to Pillion are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.3-tracer7] - 2026-12-27
+
+### Changed
+- All permissions are asked for on one page, shown at first launch, with one button that goes through them all.
+  The other screens no longer ask; they lead to that page only when something they need is missing.
+- Refusing notifications no longer stops the dash from starting.
+- Creators are listed in About, on the welcome page and in the README: Vaios Papaioannou (Synodos),
+  Alexandre Vega (Pillion) and C0Newb (YammiC).
+
 ## [0.6.2-tracer7] - 2026-12-27
 
 ### Fixed

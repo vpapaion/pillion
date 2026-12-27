@@ -159,6 +159,13 @@ private fun WelcomePage() {
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
+        Spacer(Modifier.height(20.dp))
+        Text(
+            tr("By Vaios Papaioannou\nBased on Pillion (Alexandre Vega) and YammiC (C0Newb)", "Από τον Vaios Papaioannou\nΒασισμένο στα Pillion (Alexandre Vega) και YammiC (C0Newb)"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

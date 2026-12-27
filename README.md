@@ -1,5 +1,16 @@
-> **Synodos** is the Tracer 7 version of [Pillion](https://github.com/alexandrevega/pillion) by @vpapaion.
-> Bike-screen message layouts: [YammiC](https://github.com/C0Newb/YammiC) documentation. The original README follows.
+# Synodos
+
+Navigation, calls, messages and music on the Yamaha Tracer 7 display. Greek and English.
+
+**Creators**
+
+- [Vaios Papaioannou](https://github.com/vpapaion): Synodos
+- [Alexandre Vega](https://github.com/alexandrevega): [Pillion](https://github.com/alexandrevega/pillion), the app Synodos is built on
+- [C0Newb](https://github.com/C0Newb): [YammiC](https://github.com/C0Newb/YammiC), whose research and documentation made the bike screens possible (written anew here, no code copied)
+
+Licensed like Pillion, under the [PolyForm Noncommercial License](LICENSE.md). The original Pillion README follows.
+
+---
 
 <p align="center">
   <img src="art/icon.png" alt="Pillion logo" width="150" height="150">

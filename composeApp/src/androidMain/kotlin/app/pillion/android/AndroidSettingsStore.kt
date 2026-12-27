@@ -31,6 +31,8 @@ class AndroidSettingsStore(context: Context) : SettingsStore {
         )
     }
 
+    fun permissionsSeen() = prefs.getBoolean("permissions_seen", false)
+    fun setPermissionsSeen() = prefs.edit().putBoolean("permissions_seen", true).apply()
     override fun noticeAccepted() = prefs.getBoolean("notice_accepted", false)
     override fun setNoticeAccepted() = prefs.edit().putBoolean("notice_accepted", true).apply()
     override fun mapFirst() = prefs.getBoolean("map_first", false)
