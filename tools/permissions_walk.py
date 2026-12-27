@@ -36,12 +36,11 @@ for step in range(1, 20):
     if "Άδειες" in seen: ours += 1; break  # came back with something still missing
     visits.append(seen[0])
     if tap("While using the app", "Allow"): continue
-    if tap("Allow notification access", "Allow display over other apps"):
+    switch = tap("Allow notification access", "Allow display over other apps")
+    if switch:
         time.sleep(1); tap("Allow"); shot(f"21-step-{step:02d}-on")
         shell("input", "keyevent", "4"); time.sleep(1.5)
-        # A list page sits between the switch and the app on some versions.
-        if "Synodos" in [label(n) for n in nodes()] and "Άδειες" not in [label(n) for n in nodes()] and not any("Παράλειψη" in label(n) for n in nodes()):
-            shell("input", "keyevent", "4")
+        if "other apps" in switch: shell("input", "keyevent", "4")  # this one sits behind a list of apps
         continue
     if tap("Synodos"): continue
     break
