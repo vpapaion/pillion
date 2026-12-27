@@ -192,7 +192,7 @@ class BikeLinkActivity : ComponentActivity() {
                 Text(state.label(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (on && state != BikeLinkState.BLUETOOTH_OFF) {
                     Step(progress.listening, tr("The phone is ready for the bike", "Το κινητό είναι έτοιμο για τη μηχανή"))
-                    Step(progress.introduced, tr("The bike sent its details", "Η μηχανή έστειλε τα στοιχεία της"))
+                    Step(progress.introduced, tr("The bike's ID and code", "Στοιχεία της μηχανής (τα στέλνει μόνη της)"))
                     Step(progress.connected, tr("Bluetooth connection", "Σύνδεση Bluetooth"))
                     Step(progress.accepted, tr("The bike accepted the phone", "Η μηχανή δέχτηκε το κινητό"))
                     progress.problem?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
