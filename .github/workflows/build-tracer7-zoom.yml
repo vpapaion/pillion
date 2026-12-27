@@ -128,3 +128,12 @@ jobs:
         with:
           name: screenshots
           path: screenshots/
+      - name: Keep the pictures in their own branch
+        if: always()
+        run: |
+          mkdir -p /tmp/shots && cp screenshots/* /tmp/shots/ && cd /tmp/shots
+          git init -q -b agent/synodos-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Screenshots of $GITHUB_SHA"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" agent/synodos-screenshots
