@@ -40,10 +40,7 @@ fun App(
     googleMapsOverlaySupported: Boolean = false,
     onOpenNotificationAccess: () -> Unit = {},
     onExportDiagnosticLog: () -> Unit = {},
-    onOpenRoutePlanner: (() -> Unit)? = null,
-    onOpenPhone: (() -> Unit)? = null,
-    onResumeCapture: (() -> Unit)? = null,
-    onBlackScreen: (() -> Unit)? = null,
+    home: HomeExtras = HomeExtras(),
 ) {
     var themeMode by remember { mutableStateOf(settingsStore?.themeMode() ?: ThemeMode.SYSTEM) }
     PillionTheme(themeMode) {
@@ -81,7 +78,8 @@ fun App(
         var screenOffDirectionsEnabled by remember {
             mutableStateOf(settingsStore?.screenOffDirectionsEnabled() ?: false)
         }
-        var showDisclaimer by rememberSaveable { mutableStateOf(true) }
+        var showDisclaimer by rememberSaveable { mutableStateOf(settingsStore?.noticeAccepted() != true) }
+        var mapFirst by remember { mutableStateOf(settingsStore?.mapFirst() ?: false) }
         var update by remember { mutableStateOf<UpdateInfo?>(null) }
         var updateDismissed by rememberSaveable { mutableStateOf(false) }
         val uriHandler = LocalUriHandler.current
@@ -161,6 +159,10 @@ fun App(
             HomeScreen(
                 state = state,
                 update = update,
+                extras = home,
+                dedicated = dashEnabled && !profile.requiresUsb,
+                mapFirst = mapFirst,
+                onMapFirst = { mapFirst = it; settingsStore?.setMapFirst(it) },
                 onOpenSettings = { showSettings = true },
                 onStart = {
                     controller.start(
@@ -173,20 +175,15 @@ fun App(
                         ),
                     )
                 },
-                onMapOnly = if (profile.requiresUsb || dashEnabled || onOpenRoutePlanner == null) null else ({
+                onMapOnly = if (profile.requiresUsb || dashEnabled || home.onOpenRoutePlanner == null) null else ({
                     controller.start(MirrorSettings(quality = quality, maxFps = maxFps, mapOnly = true))
                 }),
                 onStop = controller::stop,
-                onOpenRoutePlanner = if (dashEnabled && !profile.requiresUsb) null else onOpenRoutePlanner,
-                onOpenPhone = onOpenPhone,
-                dedicated = dashEnabled && !profile.requiresUsb,
-                onResumeCapture = onResumeCapture,
-                onBlackScreen = onBlackScreen,
             )
         }
 
         if (showDisclaimer) {
-            ExperimentalDialog(onDismiss = { showDisclaimer = false })
+            ExperimentalDialog(onDismiss = { showDisclaimer = false; settingsStore?.setNoticeAccepted() })
         } else if (update != null && !updateDismissed) {
             UpdateDialog(
                 update = update!!,

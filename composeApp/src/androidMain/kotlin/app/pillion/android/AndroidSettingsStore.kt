@@ -31,6 +31,11 @@ class AndroidSettingsStore(context: Context) : SettingsStore {
         )
     }
 
+    override fun noticeAccepted() = prefs.getBoolean("notice_accepted", false)
+    override fun setNoticeAccepted() = prefs.edit().putBoolean("notice_accepted", true).apply()
+    override fun mapFirst() = prefs.getBoolean("map_first", false)
+    override fun setMapFirst(value: Boolean) = prefs.edit().putBoolean("map_first", value).apply()
+
     override fun themeMode(): ThemeMode =
         runCatching { ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: ThemeMode.SYSTEM.name) }
             .getOrDefault(ThemeMode.SYSTEM)

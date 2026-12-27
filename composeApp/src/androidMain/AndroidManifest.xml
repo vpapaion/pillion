@@ -16,6 +16,11 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+    <!-- Bike's native screens: find its Bluetooth LE unit; answer calls from the handlebar (optional). -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:targetApi="s" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
     <!-- SDL "Path B": the Yamaha CCU connects as a USB accessory; high-bandwidth video needs this. -->
     <uses-feature android:name="android.hardware.usb.accessory" android:required="false" />
     <!-- Android 11+ package visibility: SDL's RouterServiceValidator does queryIntentServices() for
@@ -45,7 +50,7 @@
 
     <application
         android:name="app.pillion.android.PillionApp"
-        android:label="Pillion Zoom"
+        android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
@@ -113,6 +118,10 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <activity android:name="app.pillion.android.bike.BikeLinkActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service android:name="app.pillion.android.bike.BikeLinkService" android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
         <activity android:name="app.pillion.android.PhoneActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <receiver android:name="app.pillion.android.AdbPairingCodeReceiver" android:exported="false" />

@@ -19,12 +19,19 @@ internal data class PhoneOptions(
     val messages: Boolean = false,
     val names: Boolean = false,
     val dashboard: Boolean = true,
+    /** Message text on the bike's native screen; off unless asked for. */
+    val bodies: Boolean = false,
 )
 
 internal data class PhoneItem(
     val key: String, val alert: RideAlert, val body: String, val source: String,
     val actions: List<Notification.Action>, val reply: Notification.Action?,
     val clearable: Boolean, val open: android.app.PendingIntent?,
+    /** Set for a live call, with the buttons its app offers (Android 12+ call notifications). */
+    val phase: app.pillion.android.bike.CallPhase? = null,
+    val answer: android.app.PendingIntent? = null,
+    val decline: android.app.PendingIntent? = null,
+    val hangUp: android.app.PendingIntent? = null,
 )
 
 /** Main-thread notification callbacks and UI. Never persist notifications or log their contents. */
@@ -41,13 +48,14 @@ internal object PhoneCenter {
     fun initialize(context: Context) {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         options.value = PhoneOptions(p.getBoolean("calls", false), p.getBoolean("messages", false),
-            p.getBoolean("names", false), p.getBoolean("dashboard", true))
+            p.getBoolean("names", false), p.getBoolean("dashboard", true), p.getBoolean("bodies", false))
     }
 
     fun configure(context: Context, next: PhoneOptions) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean("calls", next.calls).putBoolean("messages", next.messages)
-            .putBoolean("names", next.names).putBoolean("dashboard", next.dashboard).apply()
+            .putBoolean("names", next.names).putBoolean("dashboard", next.dashboard)
+            .putBoolean("bodies", next.bodies).apply()
         options.value = next
         items.value = items.value.filter { enabled(it.alert.kind) }
         refresh()
@@ -113,11 +121,22 @@ internal object PhoneCenter {
             } else null
             val buttons = actions.filter { it.remoteInputs.isNullOrEmpty() }.take(4)
             PhoneItem(sbn.key, RideAlert(kind, title, received), body, sbn.packageName,
-                buttons, reply, sbn.isClearable, n.contentIntent)
+                buttons, reply, sbn.isClearable, n.contentIntent,
+                phase = if (n.category != Notification.CATEGORY_CALL) null else when (n.extras.getInt("android.callType", 0)) {
+                    1, 3 -> app.pillion.android.bike.CallPhase.RINGING
+                    2 -> app.pillion.android.bike.CallPhase.ACTIVE
+                    else -> null
+                },
+                answer = n.extras.intent("android.answerIntent"),
+                decline = n.extras.intent("android.declineIntent"),
+                hangUp = n.extras.intent("android.hangUpIntent"))
         }.getOrNull() ?: return removed(sbn.key)
         items.value = (listOf(item) + items.value.filterNot { it.key == item.key })
             .sortedBy { it.alert.kind.ordinal }.take(24)
     }
+
+    @Suppress("DEPRECATION")
+    private fun Bundle.intent(key: String) = runCatching { getParcelable<android.app.PendingIntent>(key) }.getOrNull()
 
     private fun clean(value: CharSequence?, limit: Int) =
         value?.take(limit)?.toString()?.replace(Regex("[\\p{Cc}\\p{Cf}]"), " ")?.trim().orEmpty()

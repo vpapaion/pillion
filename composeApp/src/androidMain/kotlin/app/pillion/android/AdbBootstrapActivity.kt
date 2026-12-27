@@ -84,7 +84,7 @@ class AdbBootstrapActivity : ComponentActivity() {
 
             Text(
                 "No-split test: start the assistant, enable Wireless debugging, open the pairing-code " +
-                    "dialog, then enter the code from Pillion's notification.",
+                    "dialog, then enter the code from Synodos's notification.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(

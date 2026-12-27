@@ -83,7 +83,7 @@ internal fun DashOnboarding(
             0 -> Page(
                 hero = { IconHero(Icons.Filled.TwoWheeler) },
                 title = tr("Your nav, on the dash", "Πλοήγηση στο καντράν"),
-                subtitle = tr("Use Google Maps with the phone screen off. Pairing gives Pillion powerful Android shell access. Use a trusted network.", "Χρησιμοποίησε το Google Maps με σβηστή οθόνη. Η σύζευξη δίνει στο Pillion εκτεταμένη πρόσβαση στο κέλυφος του Android. Χρησιμοποίησε έμπιστο δίκτυο."),
+                subtitle = tr("Use Google Maps with the phone screen off. Pairing gives Synodos powerful Android shell access. Use a trusted network.", "Χρησιμοποίησε το Google Maps με σβηστή οθόνη. Η σύζευξη δίνει στο Synodos εκτεταμένη πρόσβαση στο κέλυφος του Android. Χρησιμοποίησε έμπιστο δίκτυο."),
                 step = 0,
                 primary = tr("Get started", "Έναρξη") to { step = 1 },
                 secondary = tr("Maybe later", "Ίσως αργότερα") to onOptOut,
@@ -91,7 +91,7 @@ internal fun DashOnboarding(
             1 -> Page(
                 hero = { ScreenshotHero(Res.drawable.dash_step_toggle) },
                 title = tr("Turn on Wireless debugging", "Ενεργοποίηση ασύρματου εντοπισμού σφαλμάτων"),
-                subtitle = tr("In Settings → System → Developer options, switch on Wireless debugging. Pillion will keep a notification open so you can enter the pairing code without leaving Settings.", "Στις Ρυθμίσεις → Σύστημα → Επιλογές προγραμματιστή, ενεργοποίησε τον ασύρματο εντοπισμό σφαλμάτων. Πληκτρολόγησε τον κωδικό σύζευξης στην ειδοποίηση του Pillion χωρίς να φύγεις από τις Ρυθμίσεις."),
+                subtitle = tr("In Settings → System → Developer options, switch on Wireless debugging. Synodos will keep a notification open so you can enter the pairing code without leaving Settings.", "Στις Ρυθμίσεις → Σύστημα → Επιλογές προγραμματιστή, ενεργοποίησε τον ασύρματο εντοπισμό σφαλμάτων. Πληκτρολόγησε τον κωδικό σύζευξης στην ειδοποίηση του Synodos χωρίς να φύγεις από τις Ρυθμίσεις."),
                 step = 1,
                 primary = tr("Open settings", "Άνοιγμα ρυθμίσεων") to {
                     dash.startPairingAssistant()
@@ -103,7 +103,7 @@ internal fun DashOnboarding(
             2 -> Page(
                 hero = { ScreenshotHero(Res.drawable.dash_step_dialog) },
                 title = tr("Pair with the code", "Σύζευξη με κωδικό"),
-                subtitle = tr("In Wireless debugging, tap \"Pair device with pairing code\" and keep that dialog open. Pull down notifications, tap Pillion's \"Enter code\", and type only the 6-digit code. If Pillion asks for the port too, type both like \"35465 854874\".", "Πάτησε «Σύζευξη συσκευής με κωδικό σύζευξης» και άφησε το παράθυρο ανοιχτό. Κατέβασε τις ειδοποιήσεις, πάτησε «Εισαγωγή κωδικού» στο Pillion και γράψε τα 6 ψηφία. Αν ζητηθεί και η θύρα, γράψε π.χ. «35465 854874»."),
+                subtitle = tr("In Wireless debugging, tap \"Pair device with pairing code\" and keep that dialog open. Pull down notifications, tap Synodos's \"Enter code\", and type only the 6-digit code. If Synodos asks for the port too, type both like \"35465 854874\".", "Πάτησε «Σύζευξη συσκευής με κωδικό σύζευξης» και άφησε το παράθυρο ανοιχτό. Κατέβασε τις ειδοποιήσεις, πάτησε «Εισαγωγή κωδικού» στο Synodos και γράψε τα 6 ψηφία. Αν ζητηθεί και η θύρα, γράψε π.χ. «35465 854874»."),
                 step = 2,
                 primary = (if (state.stage == DashStage.Connected) tr("Next", "Επόμενο") else tr("Pair", "Σύζευξη")) to {
                     if (state.stage == DashStage.Connected) step = 3
@@ -128,7 +128,7 @@ internal fun DashOnboarding(
             else -> Page(
                 hero = { IconHero(Icons.Filled.CheckCircle) },
                 title = tr("You're all set", "Όλα έτοιμα"),
-                subtitle = tr("Start Pillion, open Google Maps and begin navigation. Lock the phone to move Maps to the dash. Unlock to return Maps to the phone. If the helper stops, reconnect on Wi-Fi. Disable this mode to use the standalone route.", "Ξεκίνησε την προβολή στο Pillion και την πλοήγηση στο Google Maps. Κλείδωσε το κινητό για να μεταφερθεί ο χάρτης στο καντράν. Ξεκλείδωσέ το για να επιστρέψει. Αν σταματήσει η βοηθητική υπηρεσία, συνδέσου ξανά με Wi-Fi. Για αυτόνομη πλοήγηση απενεργοποίησε αυτή τη λειτουργία."),
+                subtitle = tr("Start Synodos, open Google Maps and begin navigation. Lock the phone to move Maps to the dash. Unlock to return Maps to the phone. If the helper stops, reconnect on Wi-Fi. Disable this mode to use the standalone route.", "Ξεκίνησε την προβολή στο Synodos και την πλοήγηση στο Google Maps. Κλείδωσε το κινητό για να μεταφερθεί ο χάρτης στο καντράν. Ξεκλείδωσέ το για να επιστρέψει. Αν σταματήσει η βοηθητική υπηρεσία, συνδέσου ξανά με Wi-Fi. Για αυτόνομη πλοήγηση απενεργοποίησε αυτή τη λειτουργία."),
                 step = 3,
                 primary = tr("Done", "Τέλος") to onFinish,
             )

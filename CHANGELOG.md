@@ -6,6 +6,20 @@ All notable changes to Pillion are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0-tracer7] - 2026-12-27
+
+### Added
+- **Bike screens.** Calls, messages, music with handlebar buttons, weather, clock and phone status on the
+  motorcycle's own screens over Bluetooth LE, without the Yamaha app. Needs the bike's ID and 6-character code
+  (QR scan or typing). An independent implementation of the message layouts documented by the
+  [YammiC](https://github.com/C0Newb/YammiC) project; no code was copied (GPLv3 and this project's
+  PolyForm Noncommercial license cannot be combined).
+
+### Changed
+- The app is now called **Synodos** (based on Pillion) and has its own icon. Android's labels are Greek by default.
+- New home screen: choose app or map, one Start button, a list of the settings still missing.
+- Shorter explanations in Settings. The safety notice is shown until accepted, not at every start.
+
 ## [0.5.0-tracer7] - 2026-12-26
 
 ### Added

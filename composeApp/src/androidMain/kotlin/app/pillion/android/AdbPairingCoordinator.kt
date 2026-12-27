@@ -174,7 +174,7 @@ object AdbPairingCoordinator {
                 )
                 postPairingNotification(
                     context,
-                    if (connected) tr("Connected. Tap to return to Pillion.", "Συνδέθηκε. Πάτησε για επιστροφή στο Pillion.") else tr("Paired, but connect failed.", "Η σύζευξη έγινε, αλλά η σύνδεση απέτυχε."),
+                    if (connected) tr("Connected. Tap to return to Synodos.", "Συνδέθηκε. Πάτησε για επιστροφή στο Synodos.") else tr("Paired, but connect failed.", "Η σύζευξη έγινε, αλλά η σύνδεση απέτυχε."),
                     ongoing = !connected,
                     showOpenAction = connected,
                 )
@@ -303,7 +303,7 @@ object AdbPairingCoordinator {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, tr("Pillion setup", "Ρύθμιση Pillion"), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(CHANNEL_ID, tr("Synodos setup", "Ρύθμιση Synodos"), NotificationManager.IMPORTANCE_HIGH),
         )
     }
 
@@ -317,7 +317,7 @@ object AdbPairingCoordinator {
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            _state.value = _state.value.copy(message = tr("Allow notifications so Pillion can ask for the code in Settings.", "Επίτρεψε τις ειδοποιήσεις για να εισαγάγεις τον κωδικό στις Ρυθμίσεις."))
+            _state.value = _state.value.copy(message = tr("Allow notifications so Synodos can ask for the code in Settings.", "Επίτρεψε τις ειδοποιήσεις για να εισαγάγεις τον κωδικό στις Ρυθμίσεις."))
             return
         }
 
@@ -340,7 +340,7 @@ object AdbPairingCoordinator {
         val contentIntent = openPillionPendingIntent(context)
         val openAction = Notification.Action.Builder(
             android.R.drawable.ic_menu_view,
-            tr("Open Pillion", "Άνοιγμα Pillion"),
+            tr("Open Synodos", "Άνοιγμα Synodos"),
             contentIntent,
         ).build()
 
@@ -351,7 +351,7 @@ object AdbPairingCoordinator {
             Notification.Builder(context)
         })
             .setSmallIcon(android.R.drawable.ic_menu_manage)
-            .setContentTitle(tr("Pillion Wireless debugging setup", "Ασύρματος εντοπισμός σφαλμάτων Pillion"))
+            .setContentTitle(tr("Synodos Wireless debugging setup", "Ασύρματος εντοπισμός σφαλμάτων Synodos"))
             .setContentText(text)
             .setOngoing(ongoing)
             .setAutoCancel(!ongoing)

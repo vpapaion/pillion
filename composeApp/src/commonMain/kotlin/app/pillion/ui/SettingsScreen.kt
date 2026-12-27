@@ -204,10 +204,6 @@ internal fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
         SectionHeader(tr("Mirroring", "Προβολή οθόνης"))
         SettingsGroup {
-            SettingSlider(tr("Image quality", "Ποιότητα εικόνας"), "$quality", quality.toFloat(), 10f, 80f) { onQuality(it.roundToInt()) }
-            GroupDivider()
-            SettingSlider(tr("Max frame rate", "Μέγιστος ρυθμός καρέ"), tr("$maxFps fps", "$maxFps καρέ/δ."), maxFps.toFloat(), 5f, 30f) { onMaxFps(it.roundToInt()) }
-            GroupDivider()
             SettingSlider(
                 label = tr("Dashboard zoom", "Μεγέθυνση στο καντράν"),
                 value = "$mirrorZoomPercent%",
@@ -221,9 +217,14 @@ internal fun SettingsScreen(
             }
             GroupDivider()
             MirrorFocusSelector(mirrorFocus, onMirrorFocus)
+            GroupDivider()
+            Expandable(tr("Quality and smoothness", "Ποιότητα και ομαλότητα")) {
+                SettingSlider(tr("Image quality", "Ποιότητα εικόνας"), "$quality", quality.toFloat(), 10f, 80f) { onQuality(it.roundToInt()) }
+                SettingSlider(tr("Max frame rate", "Μέγιστος ρυθμός καρέ"), tr("$maxFps fps", "$maxFps καρέ/δ."), maxFps.toFloat(), 5f, 30f) { onMaxFps(it.roundToInt()) }
+            }
         }
         Text(
-            tr("Higher quality looks sharper but makes the picture less smooth (about 15–25 fps at 40% on a fast phone). The cap keeps the frame rate down to save battery and reduce heat. Zoom enlarges maps and text by cropping the outer edges. Visible area chooses which part of the app remains on the Tracer 7 display: a corner or the centre. 100% shows the complete phone image, while 160–180% gives a much larger close-up.", "Η υψηλότερη ποιότητα δίνει πιο καθαρή εικόνα με λιγότερο ομαλή κίνηση. Στο 40% ένα γρήγορο κινητό δίνει περίπου 15–25 καρέ/δ. Το όριο μειώνει την κατανάλωση και τη θερμότητα. Η μεγέθυνση κόβει τα άκρα της εικόνας. Στην «Ορατή περιοχή» επίλεξε γωνία ή κέντρο. Στο 100% βλέπεις ολόκληρη την οθόνη, ενώ στο 160–180% οι ενδείξεις φαίνονται πολύ μεγαλύτερες."),
+            tr("Zoom crops the edges so maps and text look larger. Higher quality is sharper but less smooth.", "Η μεγέθυνση κόβει τα άκρα για να φαίνονται πιο μεγάλα ο χάρτης και τα γράμματα. Η υψηλή ποιότητα είναι πιο καθαρή αλλά λιγότερο ομαλή."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 6.dp, top = 8.dp, end = 6.dp),
@@ -245,7 +246,7 @@ internal fun SettingsScreen(
                 )
             }
             Text(
-                tr("When Google Maps has active turn-by-turn navigation, Pillion adds a large manoeuvre arrow, distance and instruction on the left of the Tracer display. Notification access reads the current Google Maps instruction locally. With screen-off mode enabled, Pillion draws a GPS-positioned OpenStreetMap location map and optional turn hints over Bluetooth even while the display is locked, without ADB pairing or Wireless Debugging. Grant precise location when starting. Map tiles require mobile data and reveal the approximate viewed area to OpenStreetMap; only on-screen tiles are requested and locally cached. This is NOT the Google Maps route line or a replacement for StreetCross turn-by-turn navigation. Without GPS permission, the older turn card remains.", "Κατά την πλοήγηση το Pillion δείχνει αριστερά ένα μεγάλο βέλος, την απόσταση και την οδηγία που διαβάζει τοπικά από τις ειδοποιήσεις του Google Maps. Με κλειστή οθόνη μπορεί να μεταδίδει μέσω Bluetooth τον χάρτη OpenStreetMap με τη θέση GPS και προαιρετικές οδηγίες, χωρίς ADB ή ασύρματο εντοπισμό σφαλμάτων. Επίτρεψε την ακριβή τοποθεσία κατά την έναρξη. Τα ορατά τμήματα του χάρτη απαιτούν δεδομένα, αποθηκεύονται προσωρινά και αποκαλύπτουν στο OpenStreetMap την περιοχή που βλέπεις. Η λειτουργία δεν εμφανίζει τη γραμμή διαδρομής του Google Maps ούτε υποκαθιστά το StreetCross. Χωρίς άδεια GPS εμφανίζεται μόνο η κάρτα οδηγιών."),
+                tr("Directions are read from Google Maps' notification on this phone. The map uses OpenStreetMap, needs mobile data and shows OpenStreetMap the area you view. It cannot show Google Maps' route line; for a route line, set a destination on the home screen.", "Οι οδηγίες διαβάζονται στο κινητό από την ειδοποίηση του Google Maps. Ο χάρτης είναι του OpenStreetMap, χρειάζεται δεδομένα και του αποκαλύπτει την περιοχή που βλέπεις. Δεν δείχνει τη γραμμή διαδρομής του Google Maps. Για γραμμή διαδρομής, βάλε προορισμό στην αρχική οθόνη."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 6.dp, top = 8.dp, end = 6.dp),
@@ -321,6 +322,8 @@ internal fun SettingsScreen(
             LinkRow(tr("Source code", "Πηγαίος κώδικας")) { uriHandler.openUri(REPO_URL) }
             GroupDivider()
             LinkRow(tr("Report an issue", "Αναφορά προβλήματος")) { uriHandler.openUri("$REPO_URL/issues") }
+            GroupDivider()
+            LinkRow(tr("License (non-commercial use)", "Άδεια χρήσης (μη εμπορική)")) { uriHandler.openUri("$REPO_URL/blob/main/LICENSE.md") }
             GroupDivider()
             LinkRow(tr("Changelog", "Ιστορικό αλλαγών")) { uriHandler.openUri("$REPO_URL/blob/main/CHANGELOG.md") }
         }
@@ -476,7 +479,7 @@ private fun GoogleMapsOverlaySetting(
             Column(Modifier.weight(1f)) {
                 Text(tr("Notification access", "Πρόσβαση στις ειδοποιήσεις"), style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    tr("Allow Pillion, then return here.", "Επίτρεψε την πρόσβαση στο Pillion και επέστρεψε εδώ."),
+                    tr("Allow Synodos, then return here.", "Επίτρεψε την πρόσβαση στο Synodos και επέστρεψε εδώ."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -626,12 +629,12 @@ private fun AppRow() {
     ) {
         Image(
             painter = painterResource(Res.drawable.app_icon),
-            contentDescription = "Pillion",
+            contentDescription = "Synodos",
             modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)),
         )
         Spacer(Modifier.width(14.dp))
         Column {
-            Text("Pillion", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Synodos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
                 tr("Version ${AppInfo.VERSION}", "Έκδοση ${AppInfo.VERSION}"),
                 style = MaterialTheme.typography.bodySmall,
@@ -690,7 +693,7 @@ private fun ForkCredit(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            tr("Tracer 7 / Pillion Zoom fork by ", "Έκδοση Tracer 7 / Pillion Zoom από "),
+            tr("Based on Pillion · Tracer 7 version by ", "Βασισμένο στο Pillion · Έκδοση Tracer 7 από "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

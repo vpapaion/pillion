@@ -205,7 +205,7 @@ class RoutePlannerActivity : ComponentActivity() {
         ) {
             Text(tr("Navigate on the dash", "Πλοήγηση στο καντράν"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
-                tr("Pillion draws the route and turns itself, so the Tracer keeps updating with the phone locked.", "Το Pillion σχεδιάζει τη διαδρομή και τις στροφές, ώστε το καντράν του Tracer να ενημερώνεται με κλειδωμένο κινητό."),
+                tr("Synodos draws the route and turns itself, so the Tracer keeps updating with the phone locked.", "Το Synodos σχεδιάζει τη διαδρομή και τις στροφές, ώστε το καντράν του Tracer να ενημερώνεται με κλειδωμένο κινητό."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -271,7 +271,7 @@ class RoutePlannerActivity : ComponentActivity() {
                 }
             }
             Text(
-                tr("Tip: in Google Maps, open a place → Share → Pillion. Routing: OpenStreetMap / Valhalla (motorcycle). Search: Nominatim.", "Στο Google Maps επίλεξε μια τοποθεσία → Κοινοποίηση → Pillion. Για διαδρομές μοτοσικλέτας χρησιμοποιούνται OpenStreetMap / Valhalla και για αναζήτηση το Nominatim."),
+                tr("Tip: in Google Maps, open a place → Share → Synodos. Routing: OpenStreetMap / Valhalla (motorcycle). Search: Nominatim.", "Στο Google Maps επίλεξε μια τοποθεσία → Κοινοποίηση → Synodos. Για διαδρομές μοτοσικλέτας χρησιμοποιούνται OpenStreetMap / Valhalla και για αναζήτηση το Nominatim."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -282,7 +282,7 @@ class RoutePlannerActivity : ComponentActivity() {
     private fun StatusCard(status: RouteNavigationState.Status, onStop: () -> Unit) {
         val (title, detail) = when (status) {
             RouteNavigationState.Status.Idle -> tr("No active route", "Δεν υπάρχει ενεργή διαδρομή") to
-                tr("Pick a destination below. Start the Bluetooth session in Pillion as usual.", "Επίλεξε προορισμό παρακάτω. Ξεκίνησε τη σύνδεση Bluetooth στο Pillion όπως συνήθως.")
+                tr("Pick a destination below. Start the Bluetooth session in Synodos as usual.", "Επίλεξε προορισμό παρακάτω. Ξεκίνησε τη σύνδεση Bluetooth στο Synodos όπως συνήθως.")
             is RouteNavigationState.Status.Calculating -> tr("Calculating route…", "Υπολογισμός διαδρομής…") to
                 (status.destinationName + tr("\nThe route is computed from your GPS position once the bike session runs.", "\nΗ διαδρομή θα υπολογιστεί από τη θέση GPS όταν ξεκινήσει η σύνδεση με τη μηχανή."))
             is RouteNavigationState.Status.Failed -> tr("Route not available", "Μη διαθέσιμη διαδρομή") to

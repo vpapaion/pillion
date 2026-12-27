@@ -1,3 +1,6 @@
+> **Synodos** is the Tracer 7 version of [Pillion](https://github.com/alexandrevega/pillion) by @vpapaion.
+> Bike-screen message layouts: [YammiC](https://github.com/C0Newb/YammiC) documentation. The original README follows.
+
 <p align="center">
   <img src="art/icon.png" alt="Pillion logo" width="150" height="150">
 </p>
