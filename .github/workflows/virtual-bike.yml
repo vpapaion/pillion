@@ -4,12 +4,16 @@ on:
   workflow_dispatch:
   push:
     branches: [agent/tracer7-synodos]
-    paths: [tools/virtual_bike.py, .github/workflows/virtual-bike.yml]
+    paths: [tools/virtual_bike.py, tools/permissions_walk.py, .github/workflows/virtual-bike.yml]
 permissions:
   contents: write
 jobs:
-  bike:
+  run:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [virtual_bike, permissions_walk]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -30,13 +34,13 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -packet-streamer-endpoint default
-          script: python3 -u tools/virtual_bike.py
+          script: python3 -u tools/${{ matrix.test }}.py
       - name: Keep the pictures in their own branch
         if: always()
         run: |
           mkdir -p /tmp/shots && cp screenshots/* /tmp/shots/ && cd /tmp/shots
-          git init -q -b agent/virtual-bike-screenshots
+          git init -q -b agent/${{ matrix.test }}-screenshots
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A && git commit -q -m "Virtual bike run of $GITHUB_SHA"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" agent/virtual-bike-screenshots
+          git add -A && git commit -q -m "${{ matrix.test }} run of $GITHUB_SHA"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" agent/${{ matrix.test }}-screenshots

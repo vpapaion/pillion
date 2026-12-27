@@ -36,37 +36,6 @@ shell("settings", "put", "secure", "disable_secure_windows", "1")  # emulator on
 shell("settings", "put", "global", "hide_error_dialogs", "1")  # a slow launcher must not cover the app
 shell("input", "keyevent", "82"); tap("Wait", 1)
 APK = next(str(p) for p in pathlib.Path("apk").glob("*.apk"))
-def permissions_walk():
-    """A new user taps one button and answers what Android asks."""
-    adb("install", APK); adb("logcat", "-c")
-    shell("am", "start", "-W", "-n", APP + "/app.pillion.MainActivity"); time.sleep(5)
-    shot("20-permissions")
-    tap("Να επιτρέπονται όλες", 3)
-    steps = 0
-    for steps in range(1, 25):
-        time.sleep(1.5)
-        seen = {(n.get("text") or n.get("content-desc") or "").strip() for n in nodes()} - {""}
-        if "Επιλογή" in seen or any("Παράλειψη" in t or "Skip" == t for t in seen): break
-        print("STEP", steps, sorted(seen)[:9], flush=True)
-        shot(f"21-step-{steps:02d}")
-        for label in ("While using the app", "Allow", "Allow notification access", "Allow display over other apps", "Synodos"):
-            if label in seen:
-                tap(label, 1)
-                if label in ("Allow notification access", "Allow display over other apps"):
-                    time.sleep(1); shot(f"21-step-{steps:02d}-b"); tap("Allow", 1) if any((n.get("text") or "") == "Allow" for n in nodes()) else None
-                    back()
-                    if any("Synodos" == n.get("text") for n in nodes()) and not any("Άδειες" == n.get("text") for n in nodes()): back()
-                break
-        else: break
-    shot("22-permissions-end")
-    dump = shell("dumpsys", "package", APP).decode(errors="replace")
-    for name in ("BLUETOOTH_CONNECT", "BLUETOOTH_SCAN", "ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS", "ANSWER_PHONE_CALLS"):
-        print("PERM", name, f"{name}: granted=true" in dump, flush=True)
-    print("PERM listener", APP in shell("settings", "get", "secure", "enabled_notification_listeners").decode(), flush=True)
-    print("PERM overlay", shell("appops", "get", APP, "SYSTEM_ALERT_WINDOW").decode().strip(), flush=True)
-    print("PERM battery", APP in shell("dumpsys", "deviceidle", "whitelist").decode(), flush=True)
-    adb("uninstall", APP)
-permissions_walk()
 print(adb("install", "-g", APK).decode())
 adb("logcat", "-c")
 shell("cmd", "uimode", "night", "yes")
