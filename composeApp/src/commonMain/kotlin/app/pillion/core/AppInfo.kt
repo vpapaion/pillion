@@ -16,7 +16,7 @@ object AppInfo {
     const val REPO = "vpapaion/pillion"
 
     val CREATORS get() = listOf(
-        Creator("Vaios Papaioannou", tr("Creator of Synodos", "Δημιουργός του Synodos"), "https://github.com/vpapaion"),
+        Creator("vpapaion", tr("Creator of Synodos", "Δημιουργός του Synodos"), "https://github.com/vpapaion"),
         Creator("Alexandre Vega", tr("Creator of Pillion, the app Synodos is built on", "Δημιουργός του Pillion, της εφαρμογής στην οποία βασίζεται το Synodos"),
             "https://github.com/alexandrevega/pillion"),
         Creator("C0Newb", tr("Creator of YammiC, whose research made the bike screens possible", "Δημιουργός του YammiC, στην έρευνα του οποίου βασίζονται οι «Οθόνες μηχανής»"),

@@ -4,7 +4,7 @@ Navigation, calls, messages and music on the Yamaha Tracer 7 display. Greek and 
 
 **Creators**
 
-- [Vaios Papaioannou](https://github.com/vpapaion): Synodos
+- [vpapaion](https://github.com/vpapaion): Synodos
 - [Alexandre Vega](https://github.com/alexandrevega): [Pillion](https://github.com/alexandrevega/pillion), the app Synodos is built on
 - [C0Newb](https://github.com/C0Newb): [YammiC](https://github.com/C0Newb/YammiC), whose research and documentation made the bike screens possible (written anew here, no code copied)
 
