@@ -28,7 +28,13 @@ def texts(): return [n.get("text") or n.get("content-desc") for n in nodes() if 
 def shot(name): (OUT / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
 def tap(label, tries=6, exact=False):
     for _ in range(tries):
-        for n in nodes():
+        found = nodes()
+        if any("isn't responding" in n.get("text", "") and "Synodos" not in n.get("text", "") for n in found):
+            wait = next((n for n in found if n.get("text") == "Wait"), None)  # the emulator's own home screen, not ours
+            if wait is not None:
+                x1, y1, x2, y2 = map(int, re.findall(r"\d+", wait.get("bounds")))
+                shell("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(3); found = nodes()
+        for n in found:
             text = n.get("text") or n.get("content-desc") or ""
             if (text.lower() == label.lower()) if exact else (label.lower() in text.lower()):
                 x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
