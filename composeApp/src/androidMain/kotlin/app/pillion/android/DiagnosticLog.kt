@@ -54,6 +54,11 @@ object DiagnosticLog {
         return file ?: File(context.applicationContext.filesDir, FILE_NAME)
     }
 
+    /** The newest lines about one subject, short enough to paste into a message. */
+    fun tail(context: Context, about: String, lines: Int = 60): String = runCatching {
+        synchronized(this) { logFile(context).readLines() }.filter { about in it }.takeLast(lines).joinToString("\n")
+    }.getOrDefault("")
+
     /** Offers the log through Android's share sheet. */
     fun share(activity: Activity) {
         runCatching {

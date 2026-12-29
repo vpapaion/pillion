@@ -17,6 +17,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import app.pillion.android.DiagnosticLog
 import app.pillion.android.PhoneCenter
@@ -25,6 +26,7 @@ import app.pillion.core.AlertKind
 import app.pillion.core.Language
 import app.pillion.core.bike.BikeEvent
 import app.pillion.core.bike.BikeHandshake
+import app.pillion.core.bike.PairingCode
 import app.pillion.core.bike.BikeLinkProgress
 import app.pillion.core.bike.BikeLinkState
 import app.pillion.core.bike.BikeTime
@@ -105,11 +107,12 @@ class BikeLinkService : Service() {
     private suspend fun stayConnected() {
         val adapter = getSystemService(BluetoothManager::class.java)?.adapter ?: return giveUp(BikeLinkState.UNSUPPORTED)
         progress { BikeLinkProgress(introduced = store.code != null) }
-        val doorbell = BikeListener(adapter, { listening -> progress { it.copy(listening = listening) } }) { code ->
+        val doorbell = BikeListener(adapter, { listening -> progress { it.copy(listening = listening) } }, { progress { it.copy(called = true) } }) { code ->
             store.saveFromBike(code)
             progress { it.copy(introduced = true) }
         }
         listener = doorbell
+        DiagnosticLog.d(TAG, "bike link: started, paired=${store.pairedBike() != null}, details saved=${store.code != null}, known services ${pairedServices()}")
         scope.launch(Dispatchers.IO) { doorbell.run() }
         var lastSeen = SystemClock.elapsedRealtime()
         while (scope.isActive) {
@@ -119,7 +122,6 @@ class BikeLinkService : Service() {
                 continue
             }
             show(BikeLinkState.SEARCHING)
-            if (!doorbell.connected) knock()
             val bike = findBike()
             if (bike != null) {
                 if (!pair(bike)) return giveUp(BikeLinkState.NOT_PAIRED)
@@ -162,20 +164,10 @@ class BikeLinkService : Service() {
         }
     }
 
-    private var lastKnock = 0L
-
-    /** Asking the paired bike for its services wakes the classic link, and the answer helps in a log. */
     @SuppressLint("MissingPermission")
-    private fun knock() {
-        val now = SystemClock.elapsedRealtime()
-        if (lastKnock != 0L && now - lastKnock < 45_000L) return
-        lastKnock = now
-        val bike = store.pairedBike() ?: return
-        runCatching {
-            DiagnosticLog.d(TAG, "bike link: known services ${bike.uuids?.joinToString { it.toString().take(8) } ?: "none"}")
-            bike.fetchUuidsWithSdp()
-        }
-    }
+    private fun pairedServices() = runCatching {
+        store.pairedBike()?.uuids?.joinToString { it.toString().take(8) }
+    }.getOrNull() ?: "none"
 
     private fun problem(text: String, error: Exception? = null) {
         DiagnosticLog.w(TAG, "bike link: attempt ended: ${error?.let { "${it::class.simpleName} ${it.message}" } ?: "refused or silent"}")
@@ -215,17 +207,26 @@ class BikeLinkService : Service() {
         val id = store.code?.ccuId ?: store.pairedBikeId()
         val names = setOfNotNull(id?.let { "YCCU_$it" }, id?.let { "YSCCU_$it" }, store.pairedBikeName())
         val scanner = getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner ?: return null
-        // Android stops unfiltered scans while the screen is off, so name what is wanted.
+        // Some phones miss a name that arrives in the second half of an announcement when asked to filter by it.
+        // So look at everything while the screen is on; Android allows only filtered scans while it is off.
+        val everything = getSystemService(PowerManager::class.java)?.isInteractive == true
         val filters = names.map { ScanFilter.Builder().setDeviceName(it).build() } +
             listOfNotNull(paired?.let { ScanFilter.Builder().setDeviceAddress(it.address).build() })
         if (filters.isEmpty()) return null
+        val others = HashSet<String>()
         var callback: ScanCallback? = null
         val seen = try {
             withTimeoutOrNull(SCAN_MS) {
                 suspendCancellableCoroutine<BluetoothDevice?> { found ->
                     val listener = object : ScanCallback() {
                         override fun onScanResult(type: Int, result: ScanResult) {
-                            if (found.isActive) found.resume(result.device)
+                            if (!found.isActive || !result.isConnectable) return
+                            val name = result.scanRecord?.deviceName ?: runCatching { result.device.name }.getOrNull()
+                            val match = result.device.address == paired?.address || name in names ||
+                                (id != null && PairingCode.idFromDeviceName(name) == id)
+                            if (match) found.resume(result.device)
+                            else if (PairingCode.isBikeName(name) && others.add(result.device.address))
+                                DiagnosticLog.d(TAG, "bike link: another unit nearby, name of ${name?.length} characters")
                         }
 
                         override fun onScanFailed(errorCode: Int) {
@@ -234,7 +235,7 @@ class BikeLinkService : Service() {
                         }
                     }
                     callback = listener
-                    scanner.startScan(filters, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), listener)
+                    scanner.startScan(if (everything) null else filters, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), listener)
                 }
             }
         } catch (e: SecurityException) {
@@ -243,8 +244,9 @@ class BikeLinkService : Service() {
             callback?.let { runCatching { scanner.stopScan(it) } }
         }
         DiagnosticLog.d(TAG, "bike link: scan ${if (seen != null) "found the bike" else "found nothing"}, paired=${paired != null}, dialled in=${listener?.connected == true}")
-        // A bike that is already paired may not announce itself; try its known address directly.
-        return seen ?: paired
+        // Once it has dialled in it is certainly there, so its known address is worth a try. Before that, a blind
+        // attempt would only keep the radio busy at the moment the bike wants to call.
+        return seen ?: paired.takeIf { listener?.connected == true }
     }
 
     /** Runs until the connection drops, or returns early with why the bike did not take the phone. */
@@ -379,6 +381,7 @@ class BikeLinkService : Service() {
             if (state != sentState) {
                 sentState = state
                 attempt { gatt.send(YccuPackets.phoneState(state)) }
+                attempt { gatt.send(YccuPackets.heat(state.heat)) }
             }
 
             val track = phone.track()
@@ -468,7 +471,7 @@ class BikeLinkService : Service() {
         private const val TAG = "Pillion"
         private const val CHANNEL = "bike-link"
         private const val NOTIFICATION_ID = 5
-        private const val SCAN_MS = 12_000L
+        private const val SCAN_MS = 20_000L
         private const val PAIRING_MS = 40_000L
         private const val SETTLE_MS = 2_000L
         private const val INTRODUCTION_MS = 10_000L

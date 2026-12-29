@@ -116,6 +116,8 @@ async def main():
     shell("settings", "put", "secure", "disable_secure_windows", "1"); shell("settings", "put", "global", "hide_error_dialogs", "1")
     shell("input", "keyevent", "82")
     print(adb("install", "-g", next(str(p) for p in pathlib.Path("apk").glob("*.apk"))).decode(), flush=True)
+    shell("cmd", "location", "set-location-enabled", "false")
+    print("LOCATION", shell("cmd", "location", "is-location-enabled").decode().strip(), flush=True)
     shell("svc", "bluetooth", "enable"); adb("logcat", "-c")
     async with await open_transport("android-netsim:name=bike") as (source, sink):
         device = Device.from_config_with_hci(DeviceConfiguration(name=NAME, classic_enabled=True, le_enabled=True,
@@ -151,6 +153,11 @@ async def main():
         end = time.time() + 90
         while time.time() < end and not any(c == 0x012F for c, _ in got): await asyncio.sleep(1)
         await asyncio.sleep(3); shot("34-connected"); seen = await run(texts); print(seen, flush=True)
+        for _ in range(3):
+            if await run(tap, "Αντιγραφή διάγνωσης", 1): break
+            shell("input", "swipe", "500", "1800", "500", "900", "300"); await asyncio.sleep(1)
+        shell("input", "swipe", "500", "1800", "500", "900", "300"); await asyncio.sleep(1)
+        copied = await run(texts); shot("34-copied")
 
         # Next ride: phone locked, the bike goes away and comes back.
         first = len(got)
@@ -174,6 +181,7 @@ async def main():
             "code received and accepted": any("accepted" in o for o in order),
             "message shown on the bike": any(c == 0x012F for c, _ in got[:first]),
             "phone screen says connected": any("Συνδεδεμένη" in t for t in seen),
+            "diagnosis copied": any("Αντιγράφηκε" in t for t in copied),
             "greek language and clock answered": {0x000C, 0x000A} <= {c for c, _ in got},
             "reconnected with the phone locked": any(c == 0x012F for c, _ in got[first:]),
         }

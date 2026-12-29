@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 internal class BikeListener(
     private val adapter: BluetoothAdapter,
     private val onListening: (Boolean) -> Unit,
+    private val onCall: () -> Unit,
     private val onCode: (PairingCode) -> Unit,
 ) {
     /** What the bike sent in this run. */
@@ -51,6 +52,7 @@ internal class BikeListener(
                 }
                 DiagnosticLog.d(TAG, "bike link: the bike dialled in")
                 connected = true
+                onCall()
                 rings.trySend(Unit)
                 read(link)
             } catch (e: Exception) {

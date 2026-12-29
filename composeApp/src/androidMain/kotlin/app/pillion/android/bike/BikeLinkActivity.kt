@@ -1,6 +1,10 @@
 package app.pillion.android.bike
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
+import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -30,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import app.pillion.android.AndroidSettingsStore
 import app.pillion.android.AppPermissions
 import app.pillion.android.DiagnosticLog
+import app.pillion.core.AppInfo
 import app.pillion.core.bike.BikeLinkState
 import app.pillion.core.bike.PairingCode
 import app.pillion.core.tr
@@ -64,14 +70,19 @@ class BikeLinkActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) // the code must not reach the dash or screenshots
         val code = store.code
         saved = code != null && !store.fromBike
         useCode = saved
         if (saved) { ccuId = code?.ccuId.orEmpty(); passkey = code?.passkey.orEmpty() }
         else ccuId = store.pairedBikeId().orEmpty()
         val theme = AndroidSettingsStore(this).themeMode()
-        setContent { PillionTheme(theme) { Screen() } }
+        setContent {
+            // A typed code must not reach the dash or a screenshot; the connection steps may, they help to find a fault.
+            LaunchedEffect(useCode) {
+                window.setFlags(if (useCode) WindowManager.LayoutParams.FLAG_SECURE else 0, WindowManager.LayoutParams.FLAG_SECURE)
+            }
+            PillionTheme(theme) { Screen() }
+        }
     }
 
     override fun onResume() {
@@ -140,6 +151,24 @@ class BikeLinkActivity : ComponentActivity() {
         BikeLinkService.startIfEnabled(this)
     }
 
+    /** Everything needed to see where a connection stops. No bike ID, no code, no names or messages. */
+    private fun diagnosis(): String {
+        val steps = BikeLinkService.progress.value
+        fun mark(done: Boolean) = if (done) "✓" else "–"
+        val location = getSystemService(LocationManager::class.java)?.let { Build.VERSION.SDK_INT < 28 || it.isLocationEnabled }
+        return buildString {
+            appendLine("Synodos ${AppInfo.VERSION} · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}")
+            appendLine("state=${BikeLinkService.state.value} paired=${bikeName != null} nameLength=${bikeName?.length} location=$location missing=${AppPermissions.missing(this@BikeLinkActivity)}")
+            appendLine("listening ${mark(steps.listening)} called ${mark(steps.called)} details ${mark(steps.introduced)} connected ${mark(steps.connected)} accepted ${mark(steps.accepted)}")
+            append(DiagnosticLog.tail(this@BikeLinkActivity, "bike link"))
+        }
+    }
+
+    private fun copyDiagnosis() {
+        getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Synodos", diagnosis()))
+        message = tr("Copied. Paste it in a message.", "Αντιγράφηκε. Κάνε επικόλληση σε ένα μήνυμα.")
+    }
+
     private fun disconnect() {
         store.enabled = false
         stopService(Intent(this, BikeLinkService::class.java))
@@ -172,6 +201,7 @@ class BikeLinkActivity : ComponentActivity() {
                 Text(state.label(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (on && state != BikeLinkState.BLUETOOTH_OFF) {
                     Step(progress.listening, tr("The phone is ready for the bike", "Το κινητό είναι έτοιμο για τη μηχανή"))
+                    Step(progress.called, tr("The bike called the phone", "Η μηχανή κάλεσε το κινητό"))
                     Step(progress.introduced, tr("The bike's ID and code", "Στοιχεία της μηχανής (τα στέλνει μόνη της)"))
                     Step(progress.connected, tr("Bluetooth connection", "Σύνδεση Bluetooth"))
                     Step(progress.accepted, tr("The bike accepted the phone", "Η μηχανή δέχτηκε το κινητό"))
@@ -213,6 +243,7 @@ class BikeLinkActivity : ComponentActivity() {
                         else tr("I have the bike's QR or code", "Έχω QR ή κωδικό της μηχανής"))
                 }
             }
+            OutlinedButton(onClick = ::copyDiagnosis, modifier = Modifier.fillMaxWidth()) { Text(tr("Copy diagnosis", "Αντιγραφή διάγνωσης")) }
             TextButton(onClick = { DiagnosticLog.share(this@BikeLinkActivity) }) { Text(tr("Share the log", "Κοινοποίηση αρχείου καταγραφής")) }
             message?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
 

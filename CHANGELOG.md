@@ -6,6 +6,18 @@ All notable changes to Pillion are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.6-tracer7] - 2026-12-29
+
+### Changed
+- Bike screens: the app no longer dials the bike or tries its address blindly while waiting. Both could get in the
+  way at the moment the bike calls the phone.
+- With the screen on, the search looks at every announcement instead of relying on the phone's name filter.
+- The phone's temperature state is also sent as its own message, as a known working client does.
+
+### Added
+- "Copy diagnosis": where the connection stops, ready to paste. It holds no bike ID, code, names or messages.
+- A separate step shows whether the bike called the phone. Screenshots of the page are allowed, except while a code is typed.
+
 ## [0.6.5-tracer7] - 2026-12-28
 
 ### Changed

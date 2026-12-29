@@ -20,7 +20,9 @@ jobs:
       - name: Get the build
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download v0.6.5-tracer7 -p '*.apk' -D apk && pip install bumble grpcio protobuf
+        run: |
+          for i in $(seq 40); do gh release download v0.6.6-tracer7 -p '*.apk' -D apk && break; sleep 15; done
+          pip install bumble grpcio protobuf
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules

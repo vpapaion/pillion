@@ -26,6 +26,7 @@ enum class BikeLinkState {
 /** How far the connection got, so the rider sees where it stops instead of one endless "searching". */
 data class BikeLinkProgress(
     /** The phone is ready for the bike to dial in. */ val listening: Boolean = false,
+    /** The bike dialled the phone over classic Bluetooth in this run. */ val called: Boolean = false,
     /** The bike sent its ID and code, now or at an earlier connection. */ val introduced: Boolean = false,
     val connected: Boolean = false,
     val accepted: Boolean = false,

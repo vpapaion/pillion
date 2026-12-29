@@ -82,6 +82,9 @@ internal object YccuPackets {
             (if (state.inCall) 1 else 0))
     }
 
+    /** 0 normal, 1 warm, 2 hot; also part of [phoneState], but the unit is told separately as well. */
+    fun heat(level: Int) = message(0x011A) { byte(level.coerceIn(0, 2)) }
+
     fun weather(requestId: Int, slot: Int, weather: BikeWeather) = message(0x0005) {
         byte(requestId); byte(slot); byte(weather.type)
         int16(weather.now * 10); int16(weather.high * 10); int16(weather.low * 10)
