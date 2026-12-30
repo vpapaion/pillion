@@ -24,9 +24,17 @@ internal class BikeHandshake(
     /** An accepted phone is told the unit's version and asked for the time, language and so on. */
     private val request = CompletableDeferred<Unit>()
 
+    private var started = false
+    /** The bike said "accepted" before this app introduced itself: Yamaha's app holds the same Bluetooth connection. */
+    var sharedLink = false
+        private set
+
     fun received(message: ByteArray) {
         val event = YccuPackets.parse(message)
-        if (event is BikeEvent.Authenticated) verdict.complete(event.accepted)
+        if (event is BikeEvent.Authenticated) {
+            if (event.accepted && !started) sharedLink = true
+            verdict.complete(event.accepted)
+        }
         else if (event != null || YccuPackets.command(message) == VERSION) request.complete(Unit)
     }
 
@@ -36,8 +44,9 @@ internal class BikeHandshake(
     }
 
     suspend fun run(code: PairingCode?): Result {
-        var accepted = false
-        if (code != null) {
+        started = true
+        var accepted = sharedLink
+        if (code != null && !accepted) {
             port.sendLong(YccuPackets.authenticate(code.ccuId, code.passkey))
             val answer = withTimeoutOrNull(verdictMs) { verdict.await() }
             if (answer == false) return Result.REFUSED

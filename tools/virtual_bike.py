@@ -105,9 +105,14 @@ class Bike:
         self.mux = await rfcomm.Client(link).start()
         self.dlc = await self.mux.open_dlc(channel)
         note("dialled in")
-        content = bytes.fromhex("013A") + (ID + CODE).encode()
-        self.dlc.write(b"\x01" + len(content).to_bytes(4, "big") + content + b"\x04")
-        await asyncio.sleep(2)
+        # As seen on a 2026 Tracer 7 GT: it dials in and says nothing until it is asked.
+        def asked(data):
+            if bytes(data) != bytes.fromhex("01000000020139" "04"): return print("BIKE classic data", bytes(data).hex(), flush=True)
+            note("asked for its details")
+            content = bytes.fromhex("013A") + (ID + CODE).encode()
+            self.dlc.write(b"\x01" + len(content).to_bytes(4, "big") + content + b"\x04")
+        self.dlc.sink = asked
+        await asyncio.sleep(1)
         await self.advertise()
 
     async def advertise(self):

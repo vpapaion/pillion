@@ -7,7 +7,9 @@ import android.bluetooth.BluetoothSocket
 import app.pillion.android.DiagnosticLog
 import app.pillion.core.bike.HandoffReader
 import app.pillion.core.bike.PairingCode
+import app.pillion.core.bike.YccuPackets
 import java.util.UUID
+import kotlin.concurrent.thread
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -54,6 +56,7 @@ internal class BikeListener(
                 connected = true
                 onCall()
                 rings.trySend(Unit)
+                ask(link)
                 read(link)
             } catch (e: Exception) {
                 if (!closed) DiagnosticLog.w(TAG, "bike link: classic link ended: ${e.message}")
@@ -69,23 +72,41 @@ internal class BikeListener(
         }
     }
 
+    /** The bike dials in and then waits to be asked; it does not offer its details by itself. */
+    private fun ask(link: BluetoothSocket) = thread(name = "bike-question", isDaemon = true) {
+        runCatching {
+            repeat(QUESTIONS) { round ->
+                if (closed || socket !== link || !link.isConnected || code.value != null) return@thread
+                link.outputStream.write(HandoffReader.frame(HandoffReader.QUESTION))
+                link.outputStream.flush()
+                DiagnosticLog.d(TAG, "bike link: asked for the bike's details (${round + 1})")
+                Thread.sleep(3_000)
+            }
+        }.onFailure { DiagnosticLog.w(TAG, "bike link: could not ask: ${it.message}") }
+    }
+
     private fun read(link: BluetoothSocket) {
         val reader = HandoffReader()
+        var logged = 0
         val buffer = ByteArray(1024)
         while (!closed) {
             val count = link.inputStream.read(buffer)
             if (count < 0) return
+            if (logged++ < 10) DiagnosticLog.d(TAG, "bike link: classic link delivered $count bytes")
             for (i in 0 until count) {
                 val content = reader.add(buffer[i]) ?: continue
-                val received = HandoffReader.pairingCode(content)
-                DiagnosticLog.d(TAG, "bike link: classic message of ${content.size} bytes, bike's details=${received != null}")
-                if (received != null) {
-                    onCode(received)
-                    code.value = received
-                    rings.trySend(Unit)
-                }
+                val details = HandoffReader.pairingCode(content)
+                DiagnosticLog.d(TAG, "bike link: classic message 0x${YccuPackets.command(content).toString(16)} of ${content.size} bytes, bike's details=${details != null}")
+                if (details != null) received(details)
             }
         }
+    }
+
+    /** Details may arrive on either link. */
+    fun received(details: PairingCode) {
+        onCode(details)
+        code.value = details
+        rings.trySend(Unit)
     }
 
     fun close() {
@@ -96,6 +117,7 @@ internal class BikeListener(
 
     private companion object {
         const val TAG = "Pillion"
+        const val QUESTIONS = 5
         val SERVICE: UUID = UUID.fromString("00008911-0000-1000-8000-00805F9B34FB")
     }
 }

@@ -29,6 +29,24 @@ class BikeHandshakeTest {
         assertNull(HandoffReader.pairingCode(introduction().copyOf(21)))
     }
 
+    @Test fun theQuestionIsFramedLikeTheAnswer() {
+        assertContentEquals(bytes(1, 0, 0, 0, 2, 1, 0x39, 4), HandoffReader.frame(HandoffReader.QUESTION))
+        assertContentEquals(HandoffReader.QUESTION, read(HandoffReader.frame(HandoffReader.QUESTION)).single())
+    }
+
+    /** Seen on a 2026 Tracer 7 GT: Yamaha's app was accepted first, on the Bluetooth connection both share. */
+    @Test fun anotherAppMayAlreadyHaveOpenedTheDoor() {
+        val bike = FakeBike(emptyMap())
+        bike.handshake = BikeHandshake(bike, verdictMs = 100, signMs = 100) { 1 }
+        bike.handshake.received(bytes(1, 2, 1))
+        assertTrue(bike.handshake.sharedLink)
+        val result = CoroutineScope(Dispatchers.Default).async { bike.handshake.run(code) }
+        val end = nowMs() + 5_000
+        while (!result.isCompleted && nowMs() < end) sleepMs(10)
+        assertEquals(BikeHandshake.Result.ACCEPTED, result.getCompleted())
+        assertEquals(listOf(0x0002), bike.got) // introduces itself, but does not authenticate again
+    }
+
     @Test fun anImpossibleLengthIsSkipped() {
         val messages = read(bytes(1, 0x7F, 0xFF, 0xFF, 0xFF) + frame(introduction()))
         assertEquals(code, HandoffReader.pairingCode(messages.single()))

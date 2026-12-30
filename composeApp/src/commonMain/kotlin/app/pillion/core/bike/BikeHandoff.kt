@@ -2,7 +2,7 @@ package app.pillion.core.bike
 
 /**
  * The bike introduces itself: once the phone listens for it on classic Bluetooth, the control unit dials
- * in and sends its own ID and code. Each message there is 0x01, a 4-byte length, the content and 0x04.
+ * in, and when asked it tells its own ID and code. Each message there is 0x01, a 4-byte length, the content and 0x04.
  */
 internal class HandoffReader {
     private val header = ByteArray(4)
@@ -32,8 +32,18 @@ internal class HandoffReader {
 
     companion object {
         private const val START = 1
+        private const val END: Byte = 4
         private const val MAX_CONTENT = 65_536
         private const val INTRODUCTION = 0x013A
+
+        /** "What do I need to connect to you?" The bike answers with [INTRODUCTION]. */
+        val QUESTION = byteArrayOf(0x01, 0x39)
+        /** "Which unit are you?" Only the ID comes back; it shows whether the bike answers a stranger at all. */
+        val WHO = byteArrayOf(0x01, 0x30)
+
+        /** Wraps [content] for the classic link. */
+        fun frame(content: ByteArray): ByteArray = byteArrayOf(START.toByte()) +
+            ByteArray(4) { (content.size ushr (24 - 8 * it)).toByte() } + content + byteArrayOf(END)
 
         /** The bike's ID and code, or null when the message is about something else. */
         fun pairingCode(content: ByteArray): PairingCode? {

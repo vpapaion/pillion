@@ -202,9 +202,11 @@ class BikeLinkActivity : ComponentActivity() {
                 if (on && state != BikeLinkState.BLUETOOTH_OFF) {
                     Step(progress.listening, tr("The phone is ready for the bike", "Το κινητό είναι έτοιμο για τη μηχανή"))
                     Step(progress.called, tr("The bike called the phone", "Η μηχανή κάλεσε το κινητό"))
-                    Step(progress.introduced, tr("The bike's ID and code", "Στοιχεία της μηχανής (τα στέλνει μόνη της)"))
+                    Step(progress.introduced, tr("The bike's ID and code", "Στοιχεία της μηχανής (τα δίνει η ίδια)"))
                     Step(progress.connected, tr("Bluetooth connection", "Σύνδεση Bluetooth"))
                     Step(progress.accepted, tr("The bike accepted the phone", "Η μηχανή δέχτηκε το κινητό"))
+                    if (progress.accepted && progress.shared) Text(tr("Yamaha's app is connected too; both share the same link.",
+                        "Είναι συνδεδεμένη και η εφαρμογή της Yamaha· μοιράζονται την ίδια σύνδεση."), style = MaterialTheme.typography.bodySmall)
                     progress.problem?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     if (!progress.accepted) Text(tr(
                         "Close the Yamaha app completely, then turn the bike off, wait 20 seconds and turn it on again with this screen open.",

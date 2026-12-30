@@ -6,6 +6,13 @@ All notable changes to Pillion are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.7-tracer7] - 2026-12-30
+
+### Fixed
+- Bike screens: a real 2026 Tracer 7 GT dials the phone and then says nothing. The app now asks it for its ID and
+  code (message 0x0139, answered by 0x013A), on the classic link and, failing that, over Bluetooth LE.
+- When Yamaha's app is already accepted on the same phone, Synodos shares that connection at once.
+
 ## [0.6.6-tracer7] - 2026-12-29
 
 ### Changed

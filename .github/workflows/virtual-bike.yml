@@ -21,7 +21,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for i in $(seq 40); do gh release download v0.6.6-tracer7 -p '*.apk' -D apk && break; sleep 15; done
+          for i in $(seq 40); do gh release download v0.6.7-tracer7 -p '*.apk' -D apk && break; sleep 15; done
           pip install bumble grpcio protobuf
       - name: Enable KVM
         run: |

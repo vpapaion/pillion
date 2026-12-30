@@ -30,5 +30,6 @@ data class BikeLinkProgress(
     /** The bike sent its ID and code, now or at an earlier connection. */ val introduced: Boolean = false,
     val connected: Boolean = false,
     val accepted: Boolean = false,
+    /** Yamaha's app is connected too and opened the door for both. */ val shared: Boolean = false,
     /** Why the last attempt ended. */ val problem: String? = null,
 )

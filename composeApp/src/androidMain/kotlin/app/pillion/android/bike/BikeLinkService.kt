@@ -26,6 +26,7 @@ import app.pillion.core.AlertKind
 import app.pillion.core.Language
 import app.pillion.core.bike.BikeEvent
 import app.pillion.core.bike.BikeHandshake
+import app.pillion.core.bike.HandoffReader
 import app.pillion.core.bike.PairingCode
 import app.pillion.core.bike.BikeLinkProgress
 import app.pillion.core.bike.BikeLinkState
@@ -48,8 +49,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -259,6 +258,7 @@ class BikeLinkService : Service() {
                     val command = YccuPackets.command(data)
                     if (logged.add(command)) DiagnosticLog.d(TAG, "bike link: received 0x${command.toString(16)} (${data.size} bytes)")
                     handshake.received(data)
+                    HandoffReader.pairingCode(data)?.let { doorbell.received(it) }
                     val event = YccuPackets.parse(data) ?: continue
                     launch { attempt { answer(gatt, event) } }
                 }
@@ -268,8 +268,17 @@ class BikeLinkService : Service() {
         }
         // The bike needs a moment after the channels open, and may still be sending its details.
         delay(SETTLE_MS)
+        if (doorbell.code.value == null && store.code == null && !handshake.sharedLink) {
+            // Nothing came over the classic link. Ask here as well; some units may answer on this side only.
+            DiagnosticLog.d(TAG, "bike link: asking for the bike's details over LE")
+            attempt { gatt.send(HandoffReader.QUESTION) }
+            attempt { gatt.send(HandoffReader.WHO) }
+            withTimeoutOrNull(INTRODUCTION_MS) {
+                while (doorbell.code.value == null && !handshake.sharedLink) delay(200)
+            }
+        }
         val code = doorbell.code.value ?: store.code
-            ?: withTimeoutOrNull(INTRODUCTION_MS) { doorbell.code.filterNotNull().first() }
+        if (handshake.sharedLink) DiagnosticLog.d(TAG, "bike link: another app on this phone is already accepted; sharing its connection")
         DiagnosticLog.d(TAG, "bike link: introducing the phone ${if (code == null) "without" else "with"} the bike's details")
         val result = handshake.run(code)
         DiagnosticLog.d(TAG, "bike link: result $result")
@@ -281,7 +290,7 @@ class BikeLinkService : Service() {
             return@coroutineScope result
         }
         show(BikeLinkState.CONNECTED)
-        progress { it.copy(accepted = true, problem = null) }
+        progress { it.copy(accepted = true, shared = handshake.sharedLink, problem = null) }
         val feeding = launch { feed(gatt) }
         listening.join() // ends when the connection does
         feeding.cancel()
